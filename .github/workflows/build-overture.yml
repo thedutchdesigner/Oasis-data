@@ -1,0 +1,47 @@
+# Weekly Overture Maps layer for Oasis. Lives in the public oasis-data repository
+# (packs/overture/build_overture.py at overture/build_overture.py, this file in .github/workflows/).
+# Publishes to the "overture" branch: index.json and cells/<lat>_<lon>.bin.
+name: build-overture
+on:
+  schedule:
+    - cron: "0 5 * * 2"   # Tuesdays 05:00 UTC (Overture releases monthly; the newest one is used)
+  workflow_dispatch:
+    inputs:
+      bbox:
+        description: "Optional west,south,east,north for a test build"
+        required: false
+permissions:
+  contents: write
+concurrency: build-overture
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: pip install -q duckdb
+      - name: Newest Overture release
+        id: rel
+        run: |
+          rel=$(aws s3 ls --no-sign-request s3://overturemaps-us-west-2/release/ | awk '{print $2}' | tr -d / | sort | tail -1)
+          echo "release=$rel" >> "$GITHUB_OUTPUT"
+          echo "Overture release $rel"
+      - name: Build squares
+        run: python3 overture/build_overture.py "${{ steps.rel.outputs.release }}" /tmp/site ${{ inputs.bbox }}
+      - name: Publish to the overture branch
+        if: ${{ !inputs.bbox }}
+        run: |
+          cd /tmp/site
+          git init -q -b overture
+          git config user.name "oasis-packs"
+          git config user.email "oasis-packs@users.noreply.github.com"
+          git add -A
+          git commit -qm "Overture ${{ steps.rel.outputs.release }} ($(date -u +%F))"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" overture
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.bbox }}
+        with:
+          name: overture-sample
+          path: /tmp/site
+          retention-days: 3

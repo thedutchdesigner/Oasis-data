@@ -1,0 +1,121 @@
+"""Builds Oasis's Overture layer: Overture Maps places for the app's categories, one file per
+1° square, in the same format as the OSM packs.
+
+Usage: build_overture.py RELEASE OUT_DIR [west,south,east,north]
+Writes OUT_DIR/cells/<lat>_<lon>.bin (raw-deflate JSON {"v":1,"c":{category:[[id,lat_e5,lon_e5,
+name,tags,0],...]}}) and OUT_DIR/index.json ({"v":1,"built":ISO,"release":RELEASE,"cells":{cell:bytes}}).
+
+Overture places: CDLA Permissive 2.0 / Apache 2.0 (no OpenStreetMap data inside).
+The app adds these on top of OpenStreetMap, dropping any that duplicate an OSM spot.
+"""
+import datetime, json, os, sys, zlib
+import duckdb
+
+# App category → (exact taxonomy.primary codes, codes that count anywhere in taxonomy.hierarchy).
+# Only places that are free or public by nature, or plain utilities; Overture has no fee data,
+# so paid-by-default things (campgrounds, parking, chargers, museums) are left out.
+CATEGORIES = {
+    "water": ({"drinking_fountain"}, set()),
+    "toilets": ({"public_restroom"}, set()),
+    "library": ({"library"}, set()),
+    "galleries": ({"art_gallery"}, set()),
+    "parks": ({"park", "state_park", "national_park"}, set()),
+    "playgrounds": ({"playground"}, set()),
+    "dogs": ({"dog_park"}, set()),
+    "viewpoint": (set(), {"scenic_viewpoint"}),
+    "swim": ({"beach"}, set()),
+    "sports": ({"basketball_court", "skate_park", "beach_volleyball_court"}, set()),
+    "gems": ({"community_garden", "petting_zoo"}, set()),
+    "food": ({"food_bank"}, set()),
+    "books": ({"community_book_box"}, set()),
+    "coffee": (set(), {"cafe", "coffee_shop"}),
+    "bakery": (set(), {"bakery"}),
+    "post": ({"post_office"}, set()),
+    "icecream": ({"ice_cream_shop", "gelato_shop"}, set()),
+    "pharmacy": ({"pharmacy"}, set()),
+    "hospital": ({"emergency_department"}, set()),
+    "subway": ({"metro_station"}, set()),
+}
+SPORT = {"basketball_court": "basketball", "skate_park": "skateboard", "beach_volleyball_court": "beachvolleyball"}
+MIN_CONFIDENCE = 0.6
+# Stricter where Overture mixes in look-alikes ("Technology Park", artist studios).
+STRICTER = {"parks": 0.8, "galleries": 0.7}
+
+release, out = sys.argv[1], sys.argv[2]
+bbox = [float(v) for v in sys.argv[3].split(",")] if len(sys.argv) > 3 else None
+os.makedirs(os.path.join(out, "cells"), exist_ok=True)
+
+exact = sorted(set().union(*(e for e, _ in CATEGORIES.values())))
+family = sorted(set().union(*(f for _, f in CATEGORIES.values())))
+con = duckdb.connect()
+con.sql("INSTALL httpfs; LOAD httpfs; SET s3_region='us-west-2'; SET threads=8;")
+src = f"read_parquet('s3://overturemaps-us-west-2/release/{release}/theme=places/type=place/*', hive_partitioning=1)"
+cols = {r[0] for r in con.sql(f"DESCRIBE SELECT * FROM {src}").fetchall()}
+print("columns:", sorted(cols), flush=True)
+where = [f"confidence >= {MIN_CONFIDENCE}",
+         f"(taxonomy.primary IN ({','.join(repr(c) for c in exact)}) OR list_has_any(taxonomy.hierarchy, [{','.join(repr(c) for c in family)}]))"]
+if "operating_status" in cols:
+    where.append("coalesce(operating_status, 'open') = 'open'")
+if bbox:
+    w, s, e, n = bbox
+    where.append(f"bbox.xmin >= {w} AND bbox.xmax <= {e} AND bbox.ymin >= {s} AND bbox.ymax <= {n}")
+website = "websites[1]" if "websites" in cols else "NULL"
+query = f"""
+SELECT id, names.primary AS name, taxonomy.primary AS cat, taxonomy.hierarchy AS hier,
+       (bbox.ymin + bbox.ymax) / 2 AS lat, (bbox.xmin + bbox.xmax) / 2 AS lon, {website} AS web, confidence AS conf,
+       floor((bbox.ymin + bbox.ymax) / 2)::INT AS clat, floor((bbox.xmin + bbox.xmax) / 2)::INT AS clon
+FROM {src}
+WHERE {' AND '.join(where)}
+ORDER BY clat, clon
+"""
+cur = con.execute(query)
+
+def category(primary, hier):
+    hier = set(hier or [])
+    for key, (ex, fam) in CATEGORIES.items():
+        if primary in ex or hier & fam:
+            return key
+    return None
+
+index, cell, cats, total = {}, None, {}, 0
+counts, samples = {}, {}
+
+def flush():
+    if cell is None or not cats:
+        return
+    body = json.dumps({"v": 1, "c": cats}, ensure_ascii=False, separators=(",", ":")).encode()
+    c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    blob = c.compress(body) + c.flush()
+    with open(os.path.join(out, "cells", cell + ".bin"), "wb") as fh:
+        fh.write(blob)
+    index[cell] = len(blob)
+
+while True:
+    rows = cur.fetchmany(50_000)
+    if not rows:
+        break
+    for oid, name, primary, hier, lat, lon, web, conf, clat, clon in rows:
+        key = category(primary, hier)
+        if key is None or lat is None or conf < STRICTER.get(key, MIN_CONFIDENCE):
+            continue
+        here = f"{clat}_{clon}"
+        if here != cell:
+            flush()
+            cell, cats = here, {}
+        tags = {"source": "overture"}
+        if primary in SPORT:
+            tags["sport"] = SPORT[primary]
+        if web:
+            tags["website"] = web
+        cats.setdefault(key, []).append([oid, round(lat * 1e5), round(lon * 1e5), name or "", tags, 0])
+        total += 1
+        counts[key] = counts.get(key, 0) + 1
+        if len(samples.setdefault(key, [])) < 3:
+            samples[key].append(f"{name} ({primary}, {lat:.4f},{lon:.4f})")
+flush()
+built = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+with open(os.path.join(out, "index.json"), "w") as fh:
+    json.dump({"v": 1, "built": built, "release": release, "cells": index}, fh, separators=(",", ":"))
+for key in sorted(counts, key=counts.get, reverse=True):
+    print(f"{key:12} {counts[key]:>9}  e.g. {'; '.join(samples[key])}")
+print(total, "places in", len(index), "cells,", sum(index.values()) // 1_000_000, "MB", flush=True)
