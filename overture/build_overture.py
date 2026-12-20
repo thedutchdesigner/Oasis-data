@@ -42,7 +42,7 @@ CATEGORIES = {
 SPORT = {"basketball_court": "basketball", "skate_park": "skateboard", "beach_volleyball_court": "beachvolleyball"}
 MIN_CONFIDENCE = 0.6
 # Stricter where Overture mixes in look-alikes ("Technology Park", artist studios).
-STRICTER = {"parks": 0.8, "galleries": 0.7}
+STRICTER = {"parks": 0.8, "galleries": 0.7, "sights": 0.85, "walks": 0.7}
 
 release, out = sys.argv[1], sys.argv[2]
 bbox = [float(v) for v in sys.argv[3].split(",")] if len(sys.argv) > 3 else None
