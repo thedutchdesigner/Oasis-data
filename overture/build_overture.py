@@ -7,6 +7,8 @@ name,tags,0],...]}}) and OUT_DIR/index.json ({"v":1,"built":ISO,"release":RELEAS
 
 Overture places: CDLA Permissive 2.0 / Apache 2.0 (no OpenStreetMap data inside).
 The app adds these on top of OpenStreetMap, dropping any that duplicate an OSM spot.
+specialist.py adds official open datasets (France AEDs, EU bathing water, Sweden outdoor spots,
+Taiwan toilets) to the same squares; see its header for sources and licences.
 """
 import datetime, json, os, sys, zlib
 import duckdb
@@ -48,6 +50,10 @@ release, out = sys.argv[1], sys.argv[2]
 bbox = [float(v) for v in sys.argv[3].split(",")] if len(sys.argv) > 3 else None
 os.makedirs(os.path.join(out, "cells"), exist_ok=True)
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import specialist  # noqa: E402 - specialist open datasets merged into the same squares
+extra, extra_counts = specialist.load(bbox)
+
 exact = sorted(set().union(*(e for e, _ in CATEGORIES.values())))
 family = sorted(set().union(*(f for _, f in CATEGORIES.values())))
 con = duckdb.connect()
@@ -84,7 +90,11 @@ index, cell, cats, total = {}, None, {}, 0
 counts, samples = {}, {}
 
 def flush():
-    if cell is None or not cats:
+    if cell is None:
+        return
+    for key, rows in extra.pop(cell, {}).items():
+        cats.setdefault(key, []).extend(rows)
+    if not cats:
         return
     body = json.dumps({"v": 1, "c": cats}, ensure_ascii=False, separators=(",", ":")).encode()
     c = zlib.compressobj(9, zlib.DEFLATED, -15)
@@ -116,9 +126,15 @@ while True:
         if len(samples.setdefault(key, [])) < 3:
             samples[key].append(f"{name} ({primary}, {lat:.4f},{lon:.4f})")
 flush()
+for cell in sorted(extra):  # squares with specialist places but no Overture ones
+    cats = {}
+    flush()
 built = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 with open(os.path.join(out, "index.json"), "w") as fh:
     json.dump({"v": 1, "built": built, "release": release, "cells": index}, fh, separators=(",", ":"))
 for key in sorted(counts, key=counts.get, reverse=True):
     print(f"{key:12} {counts[key]:>9}  e.g. {'; '.join(samples[key])}")
+for name, n in extra_counts.items():
+    print(f"specialist {name:9} {n:>9}")
+total += sum(extra_counts.values())
 print(total, "places in", len(index), "cells,", sum(index.values()) // 1_000_000, "MB", flush=True)

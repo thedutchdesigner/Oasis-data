@@ -14,6 +14,10 @@ personal data: it is only map data from open sources.
   playgrounds, dog parks, beaches, courts and skate parks, community gardens, food banks,
   book boxes, cafés, bakeries, post offices, ice cream, pharmacies, emergency departments and
   metro stations.
+- `overture/specialist.py` adds official open datasets to the same squares, with an id prefix per source:
+  France's defibrillators (`geodae:`), EU bathing water sites with their quality class (`eea:`),
+  Swedish shelters, fire pits, privies, viewpoints and tent sites in protected areas (`senv:`)
+  and Taiwan's public toilets (`twtoilet:`). A source that fails one week is skipped that week.
 - The app adds these on top of OpenStreetMap and drops any that duplicate an OSM spot.
 
 ## Licences
@@ -21,4 +25,13 @@ personal data: it is only map data from open sources.
 Overture Maps places: © Overture Maps Foundation, under
 [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) and Apache 2.0, depending on the source
 (see [Overture attribution](https://docs.overturemaps.org/attribution/)). Overture places
-contain no OpenStreetMap data. The scripts in this repository are MIT licensed.
+contain no OpenStreetMap data.
+
+Specialist sources:
+- Géo'DAE, Base Nationale des Défibrillateurs (Atlasanté, data.gouv.fr):
+  [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+- Bathing water quality, © European Environment Agency (EEA): [CC BY 4.0](https://www.eea.europa.eu/en/legal-notice).
+- Friluftsliv, anordningar (Naturvårdsverket, Sweden): CC0.
+- Public toilets (Ministry of Environment, Taiwan): [Open Government Data License, version 1.0](https://data.gov.tw/license).
+
+The scripts in this repository are MIT licensed.

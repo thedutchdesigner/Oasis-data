@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Tools
-        run: pip install -q duckdb
+        run: pip install -q duckdb pyproj
       - name: Newest Overture release
         id: rel
         run: |
