@@ -10,7 +10,7 @@ personal data: it is only map data from open sources.
 
 - Built by `overture/build_overture.py` from the newest [Overture Maps](https://overturemaps.org)
   places release (`.github/workflows/build-overture.yml`, Tuesdays and on demand).
-- Only the categories Oasis shows: drinking fountains, public toilets, libraries, galleries, parks,
+- Only the categories Oasis shows: drinking fountains, public toilets, libraries, galleries, parks, hiking trails, rest stops, viewpoints, monuments and ruins,
   playgrounds, dog parks, beaches, courts and skate parks, community gardens, food banks,
   book boxes, cafés, bakeries, post offices, ice cream, pharmacies, emergency departments and
   metro stations.
