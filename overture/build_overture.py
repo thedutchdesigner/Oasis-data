@@ -63,6 +63,16 @@ NAME_MUST_MATCH = {code: re.compile(pattern, re.I) for code, pattern in {
     "hindu_place_of_worship": r"temple|tempel|mandir|kovil|koil|\bpura\b|मंदिर",
 }.items()}
 
+# What a sight or hidden gem is, as the OpenStreetMap tags the app reads (SightKind.swift).
+KIND_TAGS = {
+    "monument": {"historic": "monument"}, "sculpture_statue": {"historic": "memorial", "memorial": "statue"},
+    "ruin": {"historic": "ruins"}, "castle": {"historic": "castle"}, "palace": {"historic": "palace"},
+    "fort": {"historic": "fort"}, "lighthouse": {"historic": "lighthouse"}, "memorial_site": {"historic": "memorial"},
+    "buddhist_place_of_worship": {"religion": "buddhist"}, "hindu_place_of_worship": {"religion": "hindu"},
+    "community_garden": {"garden:type": "community"}, "petting_zoo": {"zoo": "petting_zoo"},
+    "waterfall": {"waterway": "waterfall"},
+}
+
 release, out = sys.argv[1], sys.argv[2]
 bbox = [float(v) for v in sys.argv[3].split(",")] if len(sys.argv) > 3 else None
 os.makedirs(os.path.join(out, "cells"), exist_ok=True)
@@ -134,7 +144,7 @@ while True:
         if here != cell:
             flush()
             cell, cats = here, {}
-        tags = {"source": "overture"}
+        tags = {"source": "overture", **KIND_TAGS.get(primary, {})}
         if primary in SPORT:
             tags["sport"] = SPORT[primary]
         if primary in OUTSIDE_ONLY:

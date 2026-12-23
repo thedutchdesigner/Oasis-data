@@ -116,12 +116,11 @@
    "[\"waterway\"=\"waterfall\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
    "[\"natural\"=\"cave_entrance\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
    "[\"natural\"=\"arch\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
-   "[\"natural\"=\"tree\"][\"denotation\"=\"natural_monument\"]",
-   "[\"historic\"~\"^(boundary_stone|milestone|wayside_shrine|wayside_cross|memorial)$\"][\"memorial\"!=\"stolperstein\"]"
+   "[\"natural\"=\"tree\"][\"denotation\"=\"natural_monument\"]"
   ],
   "sights": [
    "[\"tourism\"=\"attraction\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
-   "[\"historic\"~\"^(monument|memorial|castle|ruins|city_gate|citywalls|archaeological_site|fort|manor|church|temple|monastery|tomb|palace|tower|aqueduct)$\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"historic\"~\"^(monument|memorial|castle|ruins|city_gate|citywalls|archaeological_site|fort|manor|church|temple|monastery|tomb|palace|tower|aqueduct)$\"][\"memorial\"!~\"^(stolperstein|bench)$\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
    "[\"amenity\"=\"place_of_worship\"][\"historic\"][\"fee\"!=\"yes\"]",
    "[\"amenity\"=\"place_of_worship\"][\"wikidata\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
    "[\"amenity\"=\"place_of_worship\"][\"religion\"~\"^(buddhist|hindu|jain|taoist)$\"][\"name\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
@@ -229,6 +228,8 @@
   "Fire pit",
   "Waterfall",
   "access",
+  "artist_name",
+  "artwork_type",
   "ascent",
   "backrest",
   "bottle",
@@ -264,15 +265,20 @@
   "fountain",
   "from",
   "fuel",
+  "garden:type",
   "healthcare",
+  "historic",
   "hoops",
   "indoor",
+  "inscription",
   "internet_access:ssid",
   "leisure",
   "level",
   "lit",
+  "location",
   "locked",
   "male",
+  "memorial",
   "natural",
   "network",
   "note",
@@ -281,6 +287,7 @@
   "phone",
   "price",
   "pump",
+  "religion",
   "roundtrip",
   "route",
   "sac_scale",
@@ -310,6 +317,8 @@
   "website",
   "wheelchair",
   "wikidata",
-  "wikipedia"
+  "wikimedia_commons",
+  "wikipedia",
+  "zoo"
  ]
 }
