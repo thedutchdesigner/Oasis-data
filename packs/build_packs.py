@@ -21,16 +21,22 @@ import numpy as np
 import osmium
 
 BUCKET, REGION = "s3://osm-planet-eu-central-1", "eu-central-1"
-# Not in the packs: trails are asked live by the app (see SearchCategory.inPacks).
-SKIP = {"walks"}
+# Listed in every square, even when empty: the app reads a square without them as one from
+# before trails were added, and downloads it again (see Packs.swift).
+ALWAYS_LISTED = ["walks"]
 # Tags too common to search the planet by when the filter has another one.
-COMMON = {("natural", "tree")}
+COMMON = {("natural", "tree"), ("type", "route")}
 # Squares that must have drinking water, or something is badly wrong: Zurich, Amsterdam, London,
 # New York, San Francisco, São Paulo, Nairobi, Delhi, Tokyo, Sydney.
 MUST_HAVE_WATER = ["47_8", "52_4", "51_-1", "40_-74", "37_-123", "-24_-47", "-2_36", "28_77", "35_139", "-34_151"]
 SHARDS = 256
 # Enough points to find the middle of an outline.
 MAX_POINTS, MAX_MEMBERS = 16, 64
+# Inscriptions and descriptions can be very long; the app shows at most 300 characters.
+MAX_TAG = 320
+# There are hundreds of thousands of trails, some with thousands of ways: a few spread along the
+# route are enough for its middle, and keep the build within the runner's memory.
+MAX_TRAIL_MEMBERS = 8
 
 COND = re.compile(r'\[(!?)"([^"]+)"(?:(=|!=|~|!~)"([^"]*)"(,i)?)?\]')
 
@@ -73,8 +79,6 @@ class Rules:
         self.by_key = collections.defaultdict(list)
         self.searches = set()
         for number, (cat, filters) in enumerate(config["categories"].items()):
-            if cat in SKIP:
-                continue
             for conds in map(parse, filters):
                 op, key, value = lead(conds)
                 self.by_key[key].append((number, cat, conds))
@@ -90,7 +94,7 @@ class Rules:
 
     def row(self, oid, osm, cats, tags):
         day = int(osm.timestamp.timestamp() // 86400) if osm.timestamp else 0
-        return [cats, oid, tags.get("name", ""), {k: v for k, v in tags.items() if k in self.kept}, day]
+        return [cats, oid, tags.get("name", ""), {k: v[:MAX_TAG] for k, v in tags.items() if k in self.kept}, day]
 
 def planet():
     listing = subprocess.run(["aws", "s3", "ls", "--no-sign-request", "--region", REGION, "--recursive", BUCKET + "/planet/pbf/"],
@@ -148,8 +152,9 @@ class Matches(osmium.SimpleHandler):
         if not cats:
             return
         members = [(m.type, m.ref) for m in r.members if m.role != "inner"]
-        ways = sample([ref for kind, ref in members if kind == "w"], MAX_MEMBERS)
-        nodes = [] if ways else sample([ref for kind, ref in members if kind == "n"], MAX_MEMBERS)
+        limit = MAX_TRAIL_MEMBERS if cats == ["walks"] else MAX_MEMBERS
+        ways = sample([ref for kind, ref in members if kind == "w"], limit)
+        nodes = [] if ways else sample([ref for kind, ref in members if kind == "n"], limit)
         self.relation_ways.update(ways)
         self.relation_nodes.update(nodes)
         self.relations.write(json.dumps([self.rules.row(f"relation-{r.id}", r, cats, tags), ways, nodes], ensure_ascii=False) + "\n")
@@ -169,7 +174,7 @@ class Shapes(osmium.SimpleHandler):
             self.lons.append(round(n.location.lon * 1e7))
 
     def way(self, w):
-        self.member_ways[w.id] = sample([nd.ref for nd in w.nodes], MAX_POINTS)
+        self.member_ways[w.id] = array.array("q", sample([nd.ref for nd in w.nodes], MAX_POINTS))
 
     def positions(self):
         ids = np.frombuffer(self.ids, dtype=np.int64) if self.ids else np.empty(0, np.int64)
@@ -230,6 +235,8 @@ def write_squares(shards, out):
                     totals[cat] += 1
         os.remove(path)
         for square, cats in squares.items():
+            for cat in ALWAYS_LISTED:
+                cats[cat]  # a defaultdict: adds an empty list when missing
             body = json.dumps({"v": 1, "c": cats}, ensure_ascii=False, separators=(",", ":")).encode()
             c = zlib.compressobj(9, zlib.DEFLATED, -15)
             blob = c.compress(body) + c.flush()
@@ -304,7 +311,7 @@ def main():
     print(len(index), "squares,", sum(index.values()) // 1_000_000, "MB, biggest:", biggest, flush=True)
     if is_planet:
         missing = [s for s in MUST_HAVE_WATER if s not in watered]
-        empty = [c for c in config["categories"] if c not in SKIP and not totals[c]]
+        empty = [c for c in config["categories"] if not totals[c]]
         if missing or empty or len(index) < 10_000:
             raise SystemExit(f"not publishing: no water in {missing}, nothing for {empty}, {len(index)} squares")
         if lost["ways"] > found.count["ways"] * 0.01:
@@ -313,7 +320,8 @@ def main():
             raise SystemExit("not publishing: a square is too big for GitHub")
     built = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
     with open(os.path.join(out, "index.json"), "w") as fh:
-        json.dump({"v": 1, "built": built, "source": os.path.basename(source), "cells": index}, fh, separators=(",", ":"))
+        json.dump({"v": 1, "built": built, "source": os.path.basename(source),
+                   "categories": sorted(config["categories"]), "cells": index}, fh, separators=(",", ":"))
 
 if __name__ == "__main__":
     main()
