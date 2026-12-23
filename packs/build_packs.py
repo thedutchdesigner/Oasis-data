@@ -1,0 +1,319 @@
+"""Builds the Oasis map packs from the weekly OpenStreetMap planet file.
+
+Usage: build_packs.py categories.json WORK_DIR OUT_DIR [extract.osm.pbf]
+Writes OUT_DIR/cells/<lat>_<lon>.bin (raw-deflate JSON {"v":1,"c":{category:[[id,lat_e5,lon_e5,
+name,tags,edited_day],...]}}) and OUT_DIR/index.json ({"v":1,"built":ISO,"cells":{cell:bytes}}).
+
+The planet (~95 GB) comes from the OpenStreetMap Foundation's public copy on Amazon S3 and is
+streamed through osmium, never stored: a runner's disk is too small for it. It is read three
+times, because the file lists points first, then ways, then relations:
+  1. everything that could belong to a category (tags only),
+  2. the points of the ways that do, and the ways that make up relations,
+  3. the points of those last ways.
+With a local extract as fourth argument the same steps run on that file (for testing); the
+check that well-known cities have data is then skipped.
+
+The app reads a square that isn't in index.json as "nothing here", so anything that goes wrong
+must stop the build: a half-finished pack is never published.
+"""
+import array, collections, datetime, json, math, os, re, subprocess, sys, zlib
+import numpy as np
+import osmium
+
+BUCKET, REGION = "s3://osm-planet-eu-central-1", "eu-central-1"
+# Not in the packs: trails are asked live by the app (see SearchCategory.inPacks).
+SKIP = {"walks"}
+# Tags too common to search the planet by when the filter has another one.
+COMMON = {("natural", "tree")}
+# Squares that must have drinking water, or something is badly wrong: Zurich, Amsterdam, London,
+# New York, San Francisco, São Paulo, Nairobi, Delhi, Tokyo, Sydney.
+MUST_HAVE_WATER = ["47_8", "52_4", "51_-1", "40_-74", "37_-123", "-24_-47", "-2_36", "28_77", "35_139", "-34_151"]
+SHARDS = 256
+# Enough points to find the middle of an outline.
+MAX_POINTS, MAX_MEMBERS = 16, 64
+
+COND = re.compile(r'\[(!?)"([^"]+)"(?:(=|!=|~|!~)"([^"]*)"(,i)?)?\]')
+
+def parse(text):
+    if COND.sub("", text):
+        raise SystemExit(f"can't read filter {text}")
+    conds = []
+    for neg, k, op, v, ci in COND.findall(text):
+        if neg:
+            conds.append(("absent", k, None))
+        elif not op:
+            conds.append(("has", k, None))
+        elif op in ("~", "!~"):
+            conds.append((op, k, re.compile(v, re.I if ci else 0)))
+        else:
+            conds.append((op, k, v))
+    return conds
+
+def matches(conds, tags):
+    for op, k, v in conds:
+        t = tags.get(k)
+        if op == "has" and t is None: return False
+        if op == "absent" and t is not None: return False
+        if op == "=" and t != v: return False
+        if op == "!=" and t == v: return False
+        if op == "~" and (t is None or not v.search(t)): return False
+        if op == "!~" and t is not None and v.search(t): return False
+    return True
+
+def lead(conds):
+    """The condition to search the planet by: the first one that asks for a tag."""
+    wanted = [c for c in conds if c[0] in ("=", "has", "~")]
+    if not wanted:
+        raise SystemExit(f"filter without a tag to look for: {conds}")
+    return next((c for c in wanted if (c[1], c[2]) not in COMMON), wanted[0])
+
+class Rules:
+    def __init__(self, config):
+        self.kept = set(config["kept"])
+        self.by_key = collections.defaultdict(list)
+        self.searches = set()
+        for number, (cat, filters) in enumerate(config["categories"].items()):
+            if cat in SKIP:
+                continue
+            for conds in map(parse, filters):
+                op, key, value = lead(conds)
+                self.by_key[key].append((number, cat, conds))
+                self.searches.add(f"nwr/{key}={value}" if op == "=" else f"nwr/{key}")
+
+    def categories(self, tags):
+        found = {}
+        for key in tags:
+            for number, cat, conds in self.by_key.get(key, ()):
+                if number not in found and matches(conds, tags):
+                    found[number] = cat
+        return [found[n] for n in sorted(found)]
+
+    def row(self, oid, osm, cats, tags):
+        day = int(osm.timestamp.timestamp() // 86400) if osm.timestamp else 0
+        return [cats, oid, tags.get("name", ""), {k: v for k, v in tags.items() if k in self.kept}, day]
+
+def planet():
+    listing = subprocess.run(["aws", "s3", "ls", "--no-sign-request", "--region", REGION, "--recursive", BUCKET + "/planet/pbf/"],
+                             check=True, capture_output=True, text=True).stdout.split("\n")
+    files = [line.split()[-1] for line in listing if re.search(r"/planet-\d{6}\.osm\.pbf$", line)]
+    return f"{BUCKET}/{max(files, key=lambda f: f.rsplit('-', 1)[-1])}"
+
+def stream(source, args, ok=(0,)):
+    """Runs osmium on the source without storing it. Fails if either side does."""
+    print(datetime.datetime.now().strftime("%H:%M:%S"), "osmium", args[0], source, flush=True)
+    if source.startswith("s3://"):
+        reader = subprocess.Popen(["aws", "s3", "cp", "--no-sign-request", "--region", REGION, "--only-show-errors", source, "-"],
+                                  stdout=subprocess.PIPE)
+    else:
+        reader = subprocess.Popen(["cat", source], stdout=subprocess.PIPE)
+    tool = subprocess.run(["osmium", *args], stdin=reader.stdout)
+    reader.stdout.close()
+    if reader.wait() != 0 or tool.returncode not in ok:
+        raise SystemExit(f"osmium {args[0]} failed (download {reader.returncode}, osmium {tool.returncode})")
+
+def sample(items, limit):
+    if len(items) <= limit:
+        return items
+    return [items[i * len(items) // limit] for i in range(limit)]
+
+class Matches(osmium.SimpleHandler):
+    """Pass 1: sorts candidates into places with a position (points) and without (ways, relations)."""
+    def __init__(self, rules, points, ways, relations):
+        super().__init__()
+        self.rules, self.points, self.ways, self.relations = rules, points, ways, relations
+        self.way_refs, self.way_sizes = array.array("q"), array.array("i")
+        self.relation_ways, self.relation_nodes = set(), set()
+        self.count = collections.Counter()
+
+    def node(self, n):
+        tags = dict(n.tags)
+        cats = self.rules.categories(tags)
+        if cats and n.location.valid():
+            self.points.add(n.location.lat, n.location.lon, self.rules.row(f"node-{n.id}", n, cats, tags))
+            self.count["points"] += 1
+
+    def way(self, w):
+        tags = dict(w.tags)
+        cats = self.rules.categories(tags)
+        if cats:
+            refs = sample([nd.ref for nd in w.nodes], MAX_POINTS)
+            self.way_refs.extend(refs)
+            self.way_sizes.append(len(refs))
+            self.ways.write(json.dumps(self.rules.row(f"way-{w.id}", w, cats, tags), ensure_ascii=False) + "\n")
+            self.count["ways"] += 1
+
+    def relation(self, r):
+        tags = dict(r.tags)
+        cats = self.rules.categories(tags)
+        if not cats:
+            return
+        members = [(m.type, m.ref) for m in r.members if m.role != "inner"]
+        ways = sample([ref for kind, ref in members if kind == "w"], MAX_MEMBERS)
+        nodes = [] if ways else sample([ref for kind, ref in members if kind == "n"], MAX_MEMBERS)
+        self.relation_ways.update(ways)
+        self.relation_nodes.update(nodes)
+        self.relations.write(json.dumps([self.rules.row(f"relation-{r.id}", r, cats, tags), ways, nodes], ensure_ascii=False) + "\n")
+        self.count["relations"] += 1
+
+class Shapes(osmium.SimpleHandler):
+    """Passes 2 and 3: positions of points, and the points of ways that make up relations."""
+    def __init__(self):
+        super().__init__()
+        self.ids, self.lats, self.lons = array.array("q"), array.array("i"), array.array("i")
+        self.member_ways = {}
+
+    def node(self, n):
+        if n.location.valid():
+            self.ids.append(n.id)
+            self.lats.append(round(n.location.lat * 1e7))
+            self.lons.append(round(n.location.lon * 1e7))
+
+    def way(self, w):
+        self.member_ways[w.id] = sample([nd.ref for nd in w.nodes], MAX_POINTS)
+
+    def positions(self):
+        ids = np.frombuffer(self.ids, dtype=np.int64) if self.ids else np.empty(0, np.int64)
+        lats = np.frombuffer(self.lats, dtype=np.int32) if self.lats else np.empty(0, np.int32)
+        lons = np.frombuffer(self.lons, dtype=np.int32) if self.lons else np.empty(0, np.int32)
+        if len(ids) > 1 and not (ids[1:] > ids[:-1]).all():
+            order = np.argsort(ids, kind="stable")
+            ids, lats, lons = ids[order], lats[order], lons[order]
+        return ids, lats, lons
+
+def centres(positions, refs, sizes):
+    """The average position of each group of points; NaN when none are known."""
+    ids, lats, lons = positions
+    groups = np.repeat(np.arange(len(sizes)), sizes)
+    if not len(ids) or not len(refs):
+        return np.full(len(sizes), np.nan), np.full(len(sizes), np.nan)
+    at = np.minimum(np.searchsorted(ids, refs), len(ids) - 1)
+    known = ids[at] == refs
+    groups, at = groups[known], at[known]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        n = np.bincount(groups, minlength=len(sizes))
+        lat = np.bincount(groups, weights=lats[at], minlength=len(sizes)) / n / 1e7
+        lon = np.bincount(groups, weights=lons[at], minlength=len(sizes)) / n / 1e7
+    return lat, lon
+
+class Shards:
+    """Places on disk, split so that each part fits in memory when the squares are written."""
+    def __init__(self, folder):
+        os.makedirs(folder, exist_ok=True)
+        self.paths = [os.path.join(folder, f"{i}.ndjson") for i in range(SHARDS)]
+        self.files = [open(p, "w") for p in self.paths]
+
+    def add(self, lat, lon, row):
+        y, x = math.floor(lat), math.floor(lon)
+        self.files[(y * 361 + x) % SHARDS].write(
+            json.dumps([f"{y}_{x}", round(lat * 1e5), round(lon * 1e5), row], ensure_ascii=False, separators=(",", ":")) + "\n")
+
+    def close(self):
+        for f in self.files:
+            f.close()
+
+def write_ids(path, nodes, ways=()):
+    with open(path, "w") as fh:
+        for start in range(0, len(nodes), 1_000_000):
+            fh.write("".join(f"n{i}\n" for i in nodes[start:start + 1_000_000].tolist()))
+        fh.writelines(f"w{i}\n" for i in ways)
+
+def write_squares(shards, out):
+    os.makedirs(os.path.join(out, "cells"), exist_ok=True)
+    index, totals, watered = {}, collections.Counter(), set()
+    for path in shards.paths:
+        squares = collections.defaultdict(lambda: collections.defaultdict(list))
+        with open(path) as fh:
+            for line in fh:
+                square, lat, lon, (cats, oid, name, tags, day) = json.loads(line)
+                for cat in cats:
+                    squares[square][cat].append([oid, lat, lon, name, tags, day])
+                    totals[cat] += 1
+        os.remove(path)
+        for square, cats in squares.items():
+            body = json.dumps({"v": 1, "c": cats}, ensure_ascii=False, separators=(",", ":")).encode()
+            c = zlib.compressobj(9, zlib.DEFLATED, -15)
+            blob = c.compress(body) + c.flush()
+            with open(os.path.join(out, "cells", square + ".bin"), "wb") as fh:
+                fh.write(blob)
+            index[square] = len(blob)
+            if cats.get("water"):
+                watered.add(square)
+    return index, totals, watered
+
+def main():
+    config, work, out = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3]
+    source = sys.argv[4] if len(sys.argv) > 4 else planet()
+    is_planet = source.startswith("s3://")
+    os.makedirs(work, exist_ok=True)
+    inside = lambda name: os.path.join(work, name)
+    rules, shards = Rules(config), Shards(inside("shards"))
+
+    stream(source, ["tags-filter", "-R", "-F", "pbf", "--overwrite", "-o", inside("matches.osm.pbf"), "-", *sorted(rules.searches)])
+    with open(inside("ways.ndjson"), "w") as ways, open(inside("relations.ndjson"), "w") as relations:
+        found = Matches(rules, shards, ways, relations)
+        found.apply_file(inside("matches.osm.pbf"))
+    os.remove(inside("matches.osm.pbf"))
+    print(dict(found.count), flush=True)
+
+    # Pass 2. osmium answers 1 when some ids don't exist (deleted points): that's fine.
+    way_refs = np.frombuffer(found.way_refs, dtype=np.int64) if found.way_refs else np.empty(0, np.int64)
+    way_sizes = np.frombuffer(found.way_sizes, dtype=np.int32) if found.way_sizes else np.empty(0, np.int32)
+    needed = np.union1d(way_refs, np.fromiter(found.relation_nodes, np.int64, len(found.relation_nodes)))
+    write_ids(inside("ids.txt"), needed, sorted(found.relation_ways))
+    del needed
+    stream(source, ["getid", "-F", "pbf", "--overwrite", "-i", inside("ids.txt"), "-o", inside("shapes.osm.pbf"), "-"], ok=(0, 1))
+    shapes = Shapes()
+    shapes.apply_file(inside("shapes.osm.pbf"))
+    positions = shapes.positions()
+    lat, lon = centres(positions, way_refs, way_sizes)
+    lost = collections.Counter()
+    with open(inside("ways.ndjson")) as fh:
+        for i, line in enumerate(fh):
+            if math.isnan(lat[i]):
+                lost["ways"] += 1
+            else:
+                shards.add(lat[i], lon[i], json.loads(line))
+    del lat, lon
+
+    # Pass 3.
+    member_refs = np.unique(np.fromiter((r for refs in shapes.member_ways.values() for r in refs), np.int64))
+    write_ids(inside("ids.txt"), member_refs)
+    if len(member_refs):
+        stream(source, ["getid", "-F", "pbf", "--overwrite", "-i", inside("ids.txt"), "-o", inside("members.osm.pbf"), "-"], ok=(0, 1))
+        corners = Shapes()
+        corners.apply_file(inside("members.osm.pbf"))
+        corner_positions = corners.positions()
+    else:
+        corner_positions = positions
+    with open(inside("relations.ndjson")) as fh:
+        for line in fh:
+            row, ways, nodes = json.loads(line)
+            refs = np.array(nodes or [r for w in ways for r in shapes.member_ways.get(w, ())], dtype=np.int64)
+            lat, lon = centres(positions if nodes else corner_positions, refs, np.array([len(refs)]))
+            if math.isnan(lat[0]):
+                lost["relations"] += 1
+            else:
+                shards.add(lat[0], lon[0], row)
+    shards.close()
+
+    index, totals, watered = write_squares(shards, out)
+    print("without a position:", dict(lost))
+    for cat, n in totals.most_common():
+        print(f"{cat:12} {n:>10}")
+    biggest = sorted(index.items(), key=lambda kv: -kv[1])[:10]
+    print(len(index), "squares,", sum(index.values()) // 1_000_000, "MB, biggest:", biggest, flush=True)
+    if is_planet:
+        missing = [s for s in MUST_HAVE_WATER if s not in watered]
+        empty = [c for c in config["categories"] if c not in SKIP and not totals[c]]
+        if missing or empty or len(index) < 10_000:
+            raise SystemExit(f"not publishing: no water in {missing}, nothing for {empty}, {len(index)} squares")
+        if lost["ways"] > found.count["ways"] * 0.01:
+            raise SystemExit(f"not publishing: {lost['ways']} ways without a position")
+        if biggest[0][1] > 95_000_000:
+            raise SystemExit("not publishing: a square is too big for GitHub")
+    built = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    with open(os.path.join(out, "index.json"), "w") as fh:
+        json.dump({"v": 1, "built": built, "source": os.path.basename(source), "cells": index}, fh, separators=(",", ":"))
+
+if __name__ == "__main__":
+    main()

@@ -10,7 +10,7 @@ The app adds these on top of OpenStreetMap, dropping any that duplicate an OSM s
 specialist.py adds official open datasets (France AEDs, EU bathing water, Sweden outdoor spots,
 Taiwan toilets) to the same squares; see its header for sources and licences.
 """
-import datetime, json, os, sys, zlib
+import datetime, json, os, re, sys, zlib
 import duckdb
 
 # App category → (exact taxonomy.primary codes, codes that count anywhere in taxonomy.hierarchy).
@@ -21,16 +21,20 @@ CATEGORIES = {
     "toilets": ({"public_restroom"}, set()),
     "library": ({"library"}, set()),
     "galleries": ({"art_gallery"}, set()),
-    "parks": ({"park", "state_park", "national_park"}, set()),
+    "parks": ({"park", "state_park", "national_park", "nature_reserve"}, set()),
     "playgrounds": ({"playground"}, set()),
     "dogs": ({"dog_park"}, set()),
     "viewpoint": ({"scenic_viewpoint", "skyline", "lookout"}, set()),
     "walks": ({"hiking_trail", "recreational_trail_or_path"}, set()),
     "restarea": ({"rest_stop"}, set()),
-    "sights": ({"monument", "sculpture_statue", "ruin"}, set()),
+    "sights": ({"monument", "sculpture_statue", "ruin", "castle", "palace", "fort", "lighthouse", "memorial_site",
+                "buddhist_place_of_worship", "hindu_place_of_worship"}, set()),
     "swim": ({"beach"}, set()),
     "sports": ({"basketball_court", "skate_park", "beach_volleyball_court"}, set()),
-    "gems": ({"community_garden", "petting_zoo"}, set()),
+    "gems": ({"community_garden", "petting_zoo", "waterfall"}, set()),
+    # Seasonal layers in the app: harvest markets in autumn, ice rinks in winter.
+    "harvest": ({"farmers_market"}, set()),
+    "icerink": ({"ice_skating_rink"}, set()),
     "food": ({"food_bank"}, set()),
     "books": ({"community_book_box"}, set()),
     "coffee": (set(), {"cafe", "coffee_shop"}),
@@ -44,7 +48,20 @@ CATEGORIES = {
 SPORT = {"basketball_court": "basketball", "skate_park": "skateboard", "beach_volleyball_court": "beachvolleyball"}
 MIN_CONFIDENCE = 0.6
 # Stricter where Overture mixes in look-alikes ("Technology Park", artist studios).
-STRICTER = {"parks": 0.8, "galleries": 0.7, "sights": 0.85, "walks": 0.7}
+STRICTER = {"parks": 0.8, "galleries": 0.7, "sights": 0.85, "walks": 0.7,
+            "harvest": 0.85, "icerink": 0.85}
+# Stricter for one code inside a category.
+CODE_STRICTER = {"nature_reserve": 0.85, "waterfall": 0.75}
+# Overture has no prices: these are free to look at, but many sell tickets for the inside.
+OUTSIDE_ONLY = {"castle", "palace", "fort", "lighthouse"}
+# Codes that mix visitable places with offices, shops and clubs count only when the name says what it is.
+# Overture's "cave" (mostly wine cellars), "historic_site" and "botanical_garden" are too noisy to use.
+NAME_MUST_MATCH = {code: re.compile(pattern, re.I) for code, pattern in {
+    "farmers_market": r"market|marché|markt|mercato|mercado|mercat|feira|marknad|torg|bazaar|pazar",
+    "nature_reserve": r"reserve|réserve|reserva|riserva|reservat|naturschutz|nature|natuur|park|parc|marsh|moor|wetland|sanctuary",
+    "buddhist_place_of_worship": r"temple|tempel|\bwat\b|pagoda|monastery|kloster|vihara|stupa|shrine|\bji\b|寺|วัด|chùa",
+    "hindu_place_of_worship": r"temple|tempel|mandir|kovil|koil|\bpura\b|मंदिर",
+}.items()}
 
 release, out = sys.argv[1], sys.argv[2]
 bbox = [float(v) for v in sys.argv[3].split(",")] if len(sys.argv) > 3 else None
@@ -109,7 +126,9 @@ while True:
         break
     for oid, name, primary, hier, lat, lon, web, conf, clat, clon in rows:
         key = category(primary, hier)
-        if key is None or lat is None or conf < STRICTER.get(key, MIN_CONFIDENCE):
+        if key is None or lat is None or conf < CODE_STRICTER.get(primary, STRICTER.get(key, MIN_CONFIDENCE)):
+            continue
+        if primary in NAME_MUST_MATCH and not NAME_MUST_MATCH[primary].search(name or ""):
             continue
         here = f"{clat}_{clon}"
         if here != cell:
@@ -118,6 +137,8 @@ while True:
         tags = {"source": "overture"}
         if primary in SPORT:
             tags["sport"] = SPORT[primary]
+        if primary in OUTSIDE_ONLY:
+            tags["description"] = "Free to see from outside. Going in may cost money."
         if web:
             tags["website"] = web
         cats.setdefault(key, []).append([oid, round(lat * 1e5), round(lon * 1e5), name or "", tags, 0])

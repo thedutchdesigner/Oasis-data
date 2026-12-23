@@ -13,14 +13,24 @@ personal data: it is only map data from open sources.
 - Only the categories Oasis shows: drinking fountains, public toilets, libraries, galleries, parks, hiking trails, rest stops, viewpoints, monuments and ruins,
   playgrounds, dog parks, beaches, courts and skate parks, community gardens, food banks,
   book boxes, cafés, bakeries, post offices, ice cream, pharmacies, emergency departments and
-  metro stations.
+  metro stations. Also castles, forts, lighthouses, temples, waterfalls, nature reserves,
+  farmers' markets and ice rinks.
 - `overture/specialist.py` adds official open datasets to the same squares, with an id prefix per source:
   France's defibrillators (`geodae:`), EU bathing water sites with their quality class (`eea:`),
   Swedish shelters, fire pits, privies, viewpoints and tent sites in protected areas (`senv:`)
   and Taiwan's public toilets (`twtoilet:`). A source that fails one week is skipped that week.
 - The app adds these on top of OpenStreetMap and drops any that duplicate an OSM spot.
 
+## Map packs (`data` branch)
+
+The same kind of squares, built from OpenStreetMap for every category in `packs/categories.json`.
+`packs/build_packs.py` streams the weekly planet file (`.github/workflows/build-packs.yml`,
+Sundays and on demand); see `packs/README.md`.
+
 ## Licences
+
+Map packs: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
+[Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Overture Maps places: © Overture Maps Foundation, under
 [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) and Apache 2.0, depending on the source

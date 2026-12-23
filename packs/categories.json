@@ -1,0 +1,315 @@
+{
+ "categories": {
+  "water": [
+   "[\"amenity\"=\"drinking_water\"][\"access\"!=\"private\"]",
+   "[\"amenity\"=\"water_point\"][\"drinking_water\"!=\"no\"]",
+   "[\"man_made\"=\"water_tap\"][\"drinking_water\"=\"yes\"]",
+   "[\"man_made\"=\"water_well\"][\"drinking_water\"=\"yes\"]",
+   "[\"amenity\"=\"fountain\"][\"drinking_water\"=\"yes\"]",
+   "[\"natural\"=\"spring\"][\"drinking_water\"=\"yes\"]",
+   "[\"drinking_water:refill\"=\"yes\"]",
+   "[\"refill:drinking_water\"=\"yes\"]"
+  ],
+  "toilets": [
+   "[\"amenity\"=\"toilets\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"toilets\"=\"yes\"][\"toilets:fee\"=\"no\"]",
+   "[\"toilets\"=\"yes\"][\"toilets:access\"~\"^(yes|public|permissive)$\"][\"toilets:fee\"!=\"yes\"]"
+  ],
+  "baby": [
+   "[\"changing_table\"][\"changing_table\"!=\"no\"]",
+   "[\"diaper\"][\"diaper\"!=\"no\"]",
+   "[\"amenity\"=\"changing_table\"]"
+  ],
+  "wifi": [
+   "[\"internet_access\"~\"^(wlan|wifi|yes|public)$\"][\"internet_access:fee\"=\"no\"]",
+   "[\"internet_access\"~\"^(wlan|wifi)$\"][!\"internet_access:fee\"][\"amenity\"~\"^(library|community_centre|townhall|social_centre|arts_centre)$\"]",
+   "[\"internet_access\"~\"^(wlan|wifi)$\"][\"internet_access:fee\"!~\"^(yes|customers)$\"][\"public_transport\"=\"station\"]"
+  ],
+  "charging": [
+   "[\"amenity\"=\"device_charging_station\"][\"fee\"!=\"yes\"]",
+   "[\"device_charging\"][\"device_charging\"!=\"no\"][\"fee\"!=\"yes\"]"
+  ],
+  "food": [
+   "[\"amenity\"=\"food_sharing\"]",
+   "[\"amenity\"=\"community_fridge\"]",
+   "[\"amenity\"=\"give_box\"][\"give_box:type\"~\"food\"]",
+   "[\"amenity\"=\"social_facility\"][\"social_facility\"=\"soup_kitchen\"]",
+   "[\"amenity\"=\"social_facility\"][\"social_facility\"=\"food_bank\"]"
+  ],
+  "givebox": [
+   "[\"amenity\"=\"give_box\"]",
+   "[\"amenity\"=\"freeshop\"]",
+   "[\"shop\"=\"free\"]",
+   "[\"amenity\"=\"reuse\"][\"fee\"=\"no\"]"
+  ],
+  "benches": [
+   "[\"amenity\"=\"bench\"]",
+   "[\"bench\"=\"yes\"]"
+  ],
+  "shelter": [
+   "[\"amenity\"=\"shelter\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"highway\"=\"bus_stop\"][\"shelter\"=\"yes\"]",
+   "[\"public_transport\"=\"platform\"][\"shelter\"=\"yes\"]"
+  ],
+  "picnic": [
+   "[\"leisure\"=\"picnic_table\"]",
+   "[\"tourism\"=\"picnic_site\"]",
+   "[\"amenity\"=\"bbq\"][\"fee\"!=\"yes\"]",
+   "[\"leisure\"=\"firepit\"][\"access\"!~\"^(private|no|customers)$\"]"
+  ],
+  "camping": [
+   "[\"tourism\"=\"camp_site\"][\"fee\"=\"no\"][\"access\"!~\"^(private|no|customers|members)$\"]",
+   "[\"tourism\"=\"camp_site\"][\"backcountry\"=\"yes\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no)$\"]",
+   "[\"tourism\"=\"camp_pitch\"][\"fee\"=\"no\"]",
+   "[\"tourism\"=\"caravan_site\"][\"fee\"=\"no\"][\"access\"!~\"^(private|no|customers|members)$\"]",
+   "[\"tourism\"=\"wilderness_hut\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "parks": [
+   "[\"leisure\"=\"park\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"leisure\"=\"garden\"][\"access\"~\"^(yes|public|permissive)$\"]",
+   "[\"leisure\"=\"nature_reserve\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"landuse\"=\"recreation_ground\"][\"access\"!~\"^(private|no|customers)$\"]"
+  ],
+  "walks": [
+   "[\"type\"=\"route\"][\"route\"~\"^(hiking|foot|historic|walking)$\"][\"name\"]",
+   "[\"type\"=\"route\"][\"route\"=\"hiking\"][\"educational\"=\"yes\"]",
+   "[\"highway\"=\"trailhead\"][\"name\"]"
+  ],
+  "playgrounds": [
+   "[\"leisure\"=\"playground\"][\"access\"!~\"^(private|no|customers)$\"]"
+  ],
+  "gym": [
+   "[\"leisure\"=\"fitness_station\"]",
+   "[\"leisure\"=\"pitch\"][\"sport\"~\"fitness|calisthenics\"]",
+   "[\"sport\"=\"calisthenics\"]",
+   "[\"route\"=\"fitness_trail\"]"
+  ],
+  "bikerepair": [
+   "[\"amenity\"=\"bicycle_repair_station\"]",
+   "[\"amenity\"=\"compressed_air\"][\"fee\"!=\"yes\"]",
+   "[\"service:bicycle:pump\"=\"yes\"][\"service:bicycle:pump:fee\"!=\"yes\"]"
+  ],
+  "books": [
+   "[\"amenity\"=\"public_bookcase\"]",
+   "[\"amenity\"=\"give_box\"][\"give_box:type\"~\"book\"]"
+  ],
+  "library": [
+   "[\"amenity\"=\"library\"][\"access\"!~\"^(private|no|customers)$\"]"
+  ],
+  "museums": [
+   "[\"tourism\"=\"museum\"][\"fee\"=\"no\"]",
+   "[\"tourism\"=\"museum\"][\"fee:conditional\"~\"no\"]",
+   "[\"tourism\"=\"museum\"][\"charge:conditional\"]"
+  ],
+  "galleries": [
+   "[\"tourism\"=\"gallery\"][\"fee\"!=\"yes\"]",
+   "[\"amenity\"=\"arts_centre\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"shop\"=\"art\"]",
+   "[\"tourism\"=\"gallery\"][\"fee:conditional\"~\"no\"]"
+  ],
+  "gems": [
+   "[\"tourism\"=\"artwork\"][\"artwork_type\"~\"mural|graffiti|sculpture|installation|statue|mosaic\"]",
+   "[\"leisure\"=\"garden\"][\"garden:type\"=\"community\"]",
+   "[\"zoo\"=\"petting_zoo\"][\"fee\"!=\"yes\"]",
+   "[\"leisure\"~\"^(park|garden)$\"][\"location\"~\"roof\"]",
+   "[\"amenity\"=\"fountain\"][\"fountain\"~\"splash_pad|bubbler|decorative\"][\"access\"!=\"private\"]",
+   "[\"waterway\"=\"waterfall\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"natural\"=\"cave_entrance\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"natural\"=\"arch\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"natural\"=\"tree\"][\"denotation\"=\"natural_monument\"]",
+   "[\"historic\"~\"^(boundary_stone|milestone|wayside_shrine|wayside_cross|memorial)$\"][\"memorial\"!=\"stolperstein\"]"
+  ],
+  "sights": [
+   "[\"tourism\"=\"attraction\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"historic\"~\"^(monument|memorial|castle|ruins|city_gate|citywalls|archaeological_site|fort|manor|church|temple|monastery|tomb|palace|tower|aqueduct)$\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"amenity\"=\"place_of_worship\"][\"historic\"][\"fee\"!=\"yes\"]",
+   "[\"amenity\"=\"place_of_worship\"][\"wikidata\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"amenity\"=\"place_of_worship\"][\"religion\"~\"^(buddhist|hindu|jain|taoist)$\"][\"name\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"tourism\"=\"museum\"][\"fee\"=\"no\"]"
+  ],
+  "swim": [
+   "[\"natural\"=\"beach\"][\"access\"!~\"^(private|no|customers)$\"][\"fee\"!=\"yes\"]",
+   "[\"leisure\"=\"swimming_area\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"leisure\"=\"bathing_place\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"leisure\"=\"swimming_pool\"][\"access\"=\"yes\"][\"fee\"=\"no\"]",
+   "[\"amenity\"=\"public_bath\"][\"fee\"=\"no\"]"
+  ],
+  "sports": [
+   "[\"leisure\"=\"pitch\"][\"sport\"~\"basketball|soccer|table_tennis|volleyball|beachvolleyball|skateboard|tennis|streetball|multi|boules|petanque|chess|badminton\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"leisure\"=\"pitch\"][\"access\"~\"^(yes|public|permissive)$\"][\"fee\"!=\"yes\"]",
+   "[\"leisure\"=\"disc_golf_course\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"leisure\"=\"track\"][\"sport\"~\"running|athletics\"][\"access\"~\"^(yes|public|permissive)$\"][\"fee\"!=\"yes\"]"
+  ],
+  "dogs": [
+   "[\"leisure\"=\"dog_park\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"amenity\"=\"dog_toilet\"]"
+  ],
+  "viewpoint": [
+   "[\"tourism\"=\"viewpoint\"]",
+   "[\"man_made\"=\"tower\"][\"tower:type\"=\"observation\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"man_made\"=\"tower\"][\"tourism\"~\"^(viewpoint|attraction)$\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"natural\"~\"^(peak|volcano)$\"][\"name\"][\"wikidata\"]"
+  ],
+  "showers": [
+   "[\"amenity\"=\"shower\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"shower\"=\"yes\"][\"shower:fee\"!=\"yes\"]"
+  ],
+  "parking": [
+   "[\"amenity\"=\"parking\"][\"fee\"=\"no\"][\"access\"!~\"^(private|no|customers)$\"]"
+  ],
+  "evcharging": [
+   "[\"amenity\"=\"charging_station\"][\"fee\"=\"no\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"amenity\"=\"charging_station\"][\"charge\"~\"^(0|free)\"]"
+  ],
+  "restarea": [
+   "[\"highway\"=\"rest_area\"]",
+   "[\"highway\"=\"services\"]"
+  ],
+  "coffee": [
+   "[\"amenity\"=\"cafe\"]"
+  ],
+  "bakery": [
+   "[\"shop\"=\"bakery\"]"
+  ],
+  "post": [
+   "[\"amenity\"=\"post_office\"]"
+  ],
+  "subway": [
+   "[\"railway\"=\"subway_entrance\"]",
+   "[\"station\"=\"subway\"]"
+  ],
+  "icecream": [
+   "[\"amenity\"=\"ice_cream\"]",
+   "[\"shop\"=\"ice_cream\"]"
+  ],
+  "pharmacy": [
+   "[\"amenity\"=\"pharmacy\"]"
+  ],
+  "aed": [
+   "[\"emergency\"=\"defibrillator\"]"
+  ],
+  "hospital": [
+   "[\"amenity\"=\"hospital\"][\"emergency\"=\"yes\"]",
+   "[\"healthcare\"=\"hospital\"][\"emergency\"=\"yes\"]"
+  ],
+  "xmas": [
+   "[\"amenity\"=\"marketplace\"][\"name\"~\"Weihnacht|Christkind|Christmas|Xmas|Noël|Noel|Natale|Advent|Kerst|Wienacht|Wiehnacht\",i]",
+   "[\"amenity\"=\"marketplace\"][\"seasonal\"=\"winter\"]"
+  ],
+  "icerink": [
+   "[\"leisure\"=\"ice_rink\"][\"access\"!~\"^(private|no|customers|members)$\"]",
+   "[\"sport\"~\"ice_skating|ice_hockey|ice_stock|curling\"][\"leisure\"~\"^(pitch|sports_centre|stadium|track)$\"][\"access\"!~\"^(private|no|members)$\"]"
+  ],
+  "gardens": [
+   "[\"leisure\"=\"garden\"][\"name\"][\"garden:type\"!~\"^(residential|private)$\"][\"access\"!~\"^(private|no|customers)$\"][\"fee\"!=\"yes\"]",
+   "[\"tourism\"=\"attraction\"][\"garden:type\"][\"fee\"!=\"yes\"]"
+  ],
+  "summerswim": [
+   "[\"leisure\"=\"bathing_place\"]",
+   "[\"natural\"=\"beach\"][\"access\"!~\"^(private|no)$\"][\"fee\"!=\"yes\"]",
+   "[\"leisure\"=\"swimming_area\"][\"fee\"!=\"yes\"]",
+   "[\"sport\"=\"swimming\"][\"leisure\"=\"swimming_area\"]"
+  ],
+  "splash": [
+   "[\"playground\"=\"splash_pad\"]",
+   "[\"leisure\"=\"splash_pad\"]",
+   "[\"leisure\"=\"water_park\"][\"fee\"=\"no\"]",
+   "[\"amenity\"=\"fountain\"][\"fountain\"=\"splash_pad\"]"
+  ],
+  "harvest": [
+   "[\"amenity\"=\"marketplace\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "autumnwalks": [
+   "[\"leisure\"=\"nature_reserve\"][\"access\"!~\"^(private|no)$\"]",
+   "[\"boundary\"=\"national_park\"]",
+   "[\"landuse\"=\"forest\"][\"name\"][\"access\"!~\"^(private|no)$\"]"
+  ]
+ },
+ "kept": [
+  "Fire pit",
+  "Waterfall",
+  "access",
+  "ascent",
+  "backrest",
+  "bottle",
+  "bottle_refill",
+  "carbonated",
+  "changing_table",
+  "changing_table:location",
+  "charge",
+  "charge:conditional",
+  "check_date",
+  "check_date:opening_hours",
+  "chilled",
+  "cold_water",
+  "covered",
+  "defibrillator:location",
+  "descent",
+  "description",
+  "diaper",
+  "dispensing",
+  "distance",
+  "drinking_water",
+  "drinking_water:legal",
+  "drinking_water:refill",
+  "duration",
+  "emergency",
+  "event_end",
+  "event_start",
+  "event_when",
+  "fee",
+  "fee:amount",
+  "fee:conditional",
+  "female",
+  "fountain",
+  "from",
+  "fuel",
+  "healthcare",
+  "hoops",
+  "indoor",
+  "internet_access:ssid",
+  "leisure",
+  "level",
+  "lit",
+  "locked",
+  "male",
+  "natural",
+  "network",
+  "note",
+  "opening_hours",
+  "operator",
+  "phone",
+  "price",
+  "pump",
+  "roundtrip",
+  "route",
+  "sac_scale",
+  "seasonal",
+  "shelter_type",
+  "shower:fee",
+  "sparkling",
+  "sport",
+  "surface",
+  "survey:date",
+  "temperature",
+  "to",
+  "toilets:access",
+  "toilets:disposal",
+  "toilets:fee",
+  "toilets:handwashing",
+  "toilets:paper_supplied",
+  "toilets:wheelchair",
+  "tourism",
+  "unisex",
+  "url",
+  "water",
+  "water_characteristic",
+  "water_quality",
+  "water_source",
+  "waterway",
+  "website",
+  "wheelchair",
+  "wikidata",
+  "wikipedia"
+ ]
+}

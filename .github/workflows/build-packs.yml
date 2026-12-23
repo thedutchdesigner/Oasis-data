@@ -1,0 +1,37 @@
+# Weekly map packs for Oasis. Lives in the public oasis-data repository, where minutes are free
+# (packs/ from the app repo at packs/, this file in .github/workflows/).
+# Publishes to the "data" branch: index.json and cells/<lat>_<lon>.bin.
+name: build-packs
+on:
+  schedule:
+    - cron: "0 3 * * 0"   # Sundays 03:00 UTC: the week's planet file reaches Amazon on Saturday
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: build-packs
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q osmium numpy
+          osmium --version | head -1
+          df -h / /mnt; free -h
+      - name: Build squares
+        # Stops with an error, and publishes nothing, when anything is missing.
+        run: python3 -u packs/build_packs.py packs/categories.json "$RUNNER_TEMP/work" "$RUNNER_TEMP/site"
+      - name: Publish to the data branch
+        run: |
+          cd "$RUNNER_TEMP/site"
+          du -sh .
+          git init -q -b data
+          git config user.name "oasis-packs"
+          git config user.email "oasis-packs@users.noreply.github.com"
+          git config http.postBuffer 524288000
+          git add -A
+          git commit -qm "Packs $(date -u +%F)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
