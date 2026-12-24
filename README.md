@@ -27,9 +27,15 @@ The same kind of squares, built from OpenStreetMap for every category in `packs/
 `packs/build_packs.py` streams the weekly planet file (`.github/workflows/build-packs.yml`,
 Sundays and on demand); see `packs/README.md`.
 
+## Walking routes (`trails` branch)
+
+The line of every named walk and hike in OpenStreetMap, in 4096 small files: `lines/<relation id % 4096>.bin`,
+raw-deflate JSON `{"v":1,"r":{"<relation id>":["<encoded polyline>", ...]}}`. Built by
+`packs/build_trails.py` (`.github/workflows/build-trails.yml`, Sundays and on demand).
+
 ## Licences
 
-Map packs: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
+Map packs and walking routes: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Overture Maps places: © Overture Maps Foundation, under
