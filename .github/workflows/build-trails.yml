@@ -6,8 +6,6 @@ on:
   schedule:
     - cron: "0 6 * * 0"   # Sundays 06:00 UTC: the week's planet file reaches Amazon on Saturday
   workflow_dispatch:
-  push:   # only for the first run, before this file is on main
-    branches: [claude/project-thread-gonzqh]
 permissions:
   contents: write
 concurrency: build-trails
