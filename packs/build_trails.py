@@ -243,11 +243,8 @@ class Points(osmium.SimpleHandler):
             self.ids[self.count], self.lats[self.count], self.lons[self.count] = n.id, n.location.y, n.location.x
             self.count += 1
 
-def main():
-    work, out = sys.argv[1], sys.argv[2]
-    extract = sys.argv[3] if len(sys.argv) > 3 else None
-    os.makedirs(work, exist_ok=True)
-    inside = lambda name: os.path.join(work, name)
+def source_parts(extract):
+    """The points, ways and relations of the planet (or of a local extract) as streams, and the file's name."""
     if extract:
         parts, source = {k: lambda: [open(extract, "rb").read()] for k in "nwr"}, os.path.basename(extract)
     else:
@@ -257,13 +254,63 @@ def main():
         parts = {"r": lambda: planet.part(planet.relations, planet.size),
                  "w": lambda: planet.part(planet.ways, planet.block(planet.relations + (4 << 20))[0]),
                  "n": lambda: planet.part(planet.block(1)[0], planet.block(planet.ways + (4 << 20))[0])}
+    return parts, source
+
+def main():
+    work, out = sys.argv[1], sys.argv[2]
+    extract = sys.argv[3] if len(sys.argv) > 3 else None
+    os.makedirs(work, exist_ok=True)
+    inside = lambda name: os.path.join(work, name)
+    parts, source = source_parts(extract)
 
     osmium_on(parts["r"](), ["tags-filter", "-R", "-F", "pbf", "--overwrite", "-o", inside("routes.osm.pbf"), "-",
                              "r/route=" + ",".join(sorted(KINDS))])
     routes, named = read_routes(inside("routes.osm.pbf"))
-    needed = np.unique(np.concatenate([np.frombuffer(w, np.int64) for w in routes.values()]))
-    print(named, "named routes,", len(routes), "with ways,", len(needed), "ways", flush=True)
+    print(named, "named routes,", len(routes), "with ways", flush=True)
+    piece = way_lines(np.unique(np.concatenate([np.frombuffer(w, np.int64) for w in routes.values()])), parts, inside)
 
+    files, seen, drawn = [{} for _ in range(FILES)], collections.Counter(), 0
+    for rid, members in routes.items():
+        lines = join([p for p in map(piece, members) if p])
+        if not lines:
+            continue
+        files[rid % FILES][str(rid)] = [encode(line) for line in lines]
+        drawn += 1
+        lat, lon = lines[0][0][0] / 1e5, lines[0][0][1] / 1e5
+        for name, (s, w, n, e) in MUST_HAVE.items():
+            seen[name] += s <= lat <= n and w <= lon <= e
+    print(drawn, "routes drawn;", dict(seen), flush=True)
+    if not extract and (drawn < 150_000 or any(seen[name] < 20 for name in MUST_HAVE)):
+        raise SystemExit("not publishing: routes are missing")
+
+    total = write_lines(files, out)
+    write_index(out, source=source, routes=drawn, files=FILES)
+    print(total // 1_000_000, "MB in", FILES, "files", flush=True)
+
+def pack(content):
+    """Raw-deflate JSON, the way the app reads it."""
+    c = zlib.compressobj(9, zlib.DEFLATED, -15)
+    return c.compress(json.dumps(content, ensure_ascii=False, separators=(",", ":")).encode()) + c.flush()
+
+def write_lines(files, out):
+    os.makedirs(os.path.join(out, "lines"), exist_ok=True)
+    total = 0
+    for n, content in enumerate(files):
+        blob = pack({"v": 1, "r": content})
+        total += len(blob)
+        with open(os.path.join(out, "lines", f"{n}.bin"), "wb") as fh:
+            fh.write(blob)
+    return total
+
+def write_index(out, **facts):
+    built = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    with open(os.path.join(out, "index.json"), "w") as fh:
+        json.dump({"v": 1, "built": built, **facts}, fh, separators=(",", ":"))
+
+def way_lines(needed, parts, inside):
+    """Finds the ways with these ids and their points. Returns a function that gives the piece for `join`
+    of a way (None when the way doesn't exist)."""
+    print(len(needed), "ways", flush=True)
     # osmium answers 1 when some ids don't exist (deleted ways or points): that's fine.
     np.savetxt(inside("ids.txt"), needed, "w%d")
     osmium_on(parts["w"](), ["getid", "-F", "pbf", "--overwrite", "-i", inside("ids.txt"), "-o", inside("ways.osm.pbf"), "-"], ok=(0, 1))
@@ -299,37 +346,14 @@ def main():
         slim.append(simplify(part - part[0], lats[at] / 1e7, lons[at] / 1e7))
 
     def piece(way):
-        i = ways.at[way]
+        i = ways.at.get(way)
+        if i is None:
+            return None
         begin, lat, lon = slim[i // batch]
         a, b = begin[i % batch], begin[i % batch + 1]
         return int(refs[starts[i]]), int(refs[starts[i + 1] - 1]), list(zip(lat[a:b].tolist(), lon[a:b].tolist()))
 
-    files, seen, drawn = [{} for _ in range(FILES)], collections.Counter(), 0
-    for rid, members in routes.items():
-        lines = join([piece(w) for w in members if w in ways.at])
-        if not lines:
-            continue
-        files[rid % FILES][str(rid)] = [encode(line) for line in lines]
-        drawn += 1
-        lat, lon = lines[0][0][0] / 1e5, lines[0][0][1] / 1e5
-        for name, (s, w, n, e) in MUST_HAVE.items():
-            seen[name] += s <= lat <= n and w <= lon <= e
-    print(drawn, "routes drawn;", dict(seen), flush=True)
-    if not extract and (drawn < 150_000 or any(seen[name] < 20 for name in MUST_HAVE)):
-        raise SystemExit("not publishing: routes are missing")
-
-    os.makedirs(os.path.join(out, "lines"), exist_ok=True)
-    total = 0
-    for n, content in enumerate(files):
-        c = zlib.compressobj(9, zlib.DEFLATED, -15)
-        blob = c.compress(json.dumps({"v": 1, "r": content}, separators=(",", ":")).encode()) + c.flush()
-        total += len(blob)
-        with open(os.path.join(out, "lines", f"{n}.bin"), "wb") as fh:
-            fh.write(blob)
-    built = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    with open(os.path.join(out, "index.json"), "w") as fh:
-        json.dump({"v": 1, "built": built, "source": source, "routes": drawn, "files": FILES}, fh, separators=(",", ":"))
-    print(total // 1_000_000, "MB in", FILES, "files", flush=True)
+    return piece
 
 if __name__ == "__main__":
     main()
