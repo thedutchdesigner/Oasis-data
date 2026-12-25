@@ -10,6 +10,20 @@
    "[\"drinking_water:refill\"=\"yes\"]",
    "[\"refill:drinking_water\"=\"yes\"]"
   ],
+  "gems": [
+   "[\"tourism\"=\"artwork\"][\"artwork_type\"~\"mural|graffiti|sculpture|installation|statue|mosaic\"]",
+   "[\"leisure\"=\"garden\"][\"garden:type\"=\"community\"]",
+   "[\"zoo\"=\"petting_zoo\"][\"fee\"!=\"yes\"]",
+   "[\"leisure\"~\"^(park|garden)$\"][\"location\"~\"roof\"]",
+   "[\"amenity\"=\"fountain\"][\"fountain\"~\"splash_pad|bubbler|decorative\"][\"access\"!=\"private\"]",
+   "[\"waterway\"=\"waterfall\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"natural\"=\"cave_entrance\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"natural\"=\"arch\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
+   "[\"natural\"=\"tree\"][\"denotation\"=\"natural_monument\"]"
+  ],
+  "farmshops": [
+   "[\"shop\"=\"farm\"][\"access\"!~\"^(private|no)$\"]"
+  ],
   "toilets": [
    "[\"amenity\"=\"toilets\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
    "[\"toilets\"=\"yes\"][\"toilets:fee\"=\"no\"]",
@@ -106,17 +120,6 @@
    "[\"amenity\"=\"arts_centre\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
    "[\"shop\"=\"art\"]",
    "[\"tourism\"=\"gallery\"][\"fee:conditional\"~\"no\"]"
-  ],
-  "gems": [
-   "[\"tourism\"=\"artwork\"][\"artwork_type\"~\"mural|graffiti|sculpture|installation|statue|mosaic\"]",
-   "[\"leisure\"=\"garden\"][\"garden:type\"=\"community\"]",
-   "[\"zoo\"=\"petting_zoo\"][\"fee\"!=\"yes\"]",
-   "[\"leisure\"~\"^(park|garden)$\"][\"location\"~\"roof\"]",
-   "[\"amenity\"=\"fountain\"][\"fountain\"~\"splash_pad|bubbler|decorative\"][\"access\"!=\"private\"]",
-   "[\"waterway\"=\"waterfall\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
-   "[\"natural\"=\"cave_entrance\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
-   "[\"natural\"=\"arch\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
-   "[\"natural\"=\"tree\"][\"denotation\"=\"natural_monument\"]"
   ],
   "sights": [
    "[\"tourism\"=\"attraction\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
@@ -227,6 +230,18 @@
    "[\"leisure\"=\"nature_reserve\"][\"access\"!~\"^(private|no)$\"]",
    "[\"boundary\"=\"national_park\"]",
    "[\"landuse\"=\"forest\"][\"name\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "indoorplay": [
+   "[\"leisure\"=\"indoor_play\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "zoo": [
+   "[\"tourism\"~\"^(zoo|aquarium)$\"][\"zoo\"!=\"petting_zoo\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "minigolf": [
+   "[\"leisure\"=\"miniature_golf\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "toylibrary": [
+   "[\"amenity\"=\"toy_library\"][\"access\"!~\"^(private|no)$\"]"
   ]
  },
  "kept": [
@@ -304,6 +319,7 @@
   "sanitary_dump_station",
   "seasonal",
   "shelter_type",
+  "shop",
   "shower",
   "shower:fee",
   "sparkling",

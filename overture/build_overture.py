@@ -68,14 +68,25 @@ NAME_MUST_MATCH = {code: re.compile(pattern, re.I) for code, pattern in {
     "hindu_place_of_worship": r"temple|tempel|mandir|kovil|koil|\bpura\b|मंदिर",
 }.items()}
 
-# What a sight or hidden gem is, as the OpenStreetMap tags the app reads (SightKind.swift).
+# Overture files farms and their shops under many codes ("farm" also covers offices and private farms,
+# "grocery_store" any shop), so only the name tells: name pattern → (app category, kind below).
+NAMED_FARMS = [(re.compile(pattern, re.I), category, kind) for pattern, category, kind in [
+    (r"kinderboerderij|stadsboerderij|petting (zoo|farm)|\bcity farm\b|streichelzoo", "gems", "petting_zoo"),
+    (r"\bfarm ?shop|\bfarm store\b|hofl(a|ä)de(n|li)\b|boerderijwinkel|\blandwinkel\b|\bmelktap\b", "farmshops", "farm_shop"),
+]]
+FARM_CODES = {"farm", "dairy_farm", "farming_service", "produce_store", "greengrocer", "farmers_market", "grocery_store",
+              "organic_grocery_store", "specialty_foods_store", "dairy_store", "cheese_shop", "butcher_shop",
+              "convenience_store", "shopping"}
+NOT_A_FARM_VISIT = re.compile(r"online|\.(com|ch|nl|de|at|co\.uk)\b", re.I)
+
+# What a sight, artwork or nature spot is, as the OpenStreetMap tags the app reads (SightKind.swift).
 KIND_TAGS = {
     "monument": {"historic": "monument"}, "sculpture_statue": {"historic": "memorial", "memorial": "statue"},
     "ruin": {"historic": "ruins"}, "castle": {"historic": "castle"}, "palace": {"historic": "palace"},
     "fort": {"historic": "fort"}, "lighthouse": {"historic": "lighthouse"}, "memorial_site": {"historic": "memorial"},
     "buddhist_place_of_worship": {"religion": "buddhist"}, "hindu_place_of_worship": {"religion": "hindu"},
     "community_garden": {"garden:type": "community"}, "petting_zoo": {"zoo": "petting_zoo"},
-    "waterfall": {"waterway": "waterfall"}, "rv_park": {"tourism": "caravan_site"},
+    "waterfall": {"waterway": "waterfall"}, "farm_shop": {"shop": "farm"}, "rv_park": {"tourism": "caravan_site"},
 }
 
 release, out = sys.argv[1], sys.argv[2]
@@ -86,6 +97,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import specialist  # noqa: E402 - specialist open datasets merged into the same squares
 extra, extra_counts = specialist.load(bbox)
 
+def named_farm(code, name):
+    """(app category, kind) of a petting farm or farm shop, going by its name; None for anything else."""
+    if code not in FARM_CODES or not name or NOT_A_FARM_VISIT.search(name):
+        return None
+    return next(((category, kind) for pattern, category, kind in NAMED_FARMS if pattern.search(name)), None)
+
 exact = sorted(set().union(*(e for e, _ in CATEGORIES.values())))
 family = sorted(set().union(*(f for _, f in CATEGORIES.values())))
 con = duckdb.connect()
@@ -94,7 +111,9 @@ src = f"read_parquet('s3://overturemaps-us-west-2/release/{release}/theme=places
 cols = {r[0] for r in con.sql(f"DESCRIBE SELECT * FROM {src}").fetchall()}
 print("columns:", sorted(cols), flush=True)
 where = [f"confidence >= {MIN_CONFIDENCE}",
-         f"(taxonomy.primary IN ({','.join(repr(c) for c in exact)}) OR list_has_any(taxonomy.hierarchy, [{','.join(repr(c) for c in family)}]))"]
+         f"(taxonomy.primary IN ({','.join(repr(c) for c in exact)}) OR list_has_any(taxonomy.hierarchy, [{','.join(repr(c) for c in family)}])"
+         f" OR (taxonomy.primary IN ({','.join(repr(c) for c in sorted(FARM_CODES))})"
+         f" AND regexp_matches(names.primary, '{'|'.join(p.pattern for p, _, _ in NAMED_FARMS)}', 'i')))"]
 if "operating_status" in cols:
     where.append("coalesce(operating_status, 'open') = 'open'")
 if bbox:
@@ -140,7 +159,8 @@ while True:
     if not rows:
         break
     for oid, name, primary, hier, lat, lon, web, conf, clat, clon in rows:
-        key = category(primary, hier)
+        farm = named_farm(primary, name)
+        key, primary = farm or (category(primary, hier), primary)
         if key is None or lat is None or conf < CODE_STRICTER.get(primary, STRICTER.get(key, MIN_CONFIDENCE)):
             continue
         if primary in NAME_MUST_MATCH and not NAME_MUST_MATCH[primary].search(name or ""):
