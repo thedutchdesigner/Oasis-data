@@ -35,8 +35,9 @@ raw-deflate JSON `{"v":1,"r":{"<relation id>":["<encoded polyline>", ...]}}`. Bu
 
 ## Bike routes (`bikes` branch)
 
-Every signed bike and mountain bike route in OpenStreetMap that has a name or a number, without the stretches
-between numbered junctions. The lines are in `lines/<relation id % 4096>.bin`, like the walking routes.
+Every signed bike and mountain bike route in OpenStreetMap that has a name or a number, and the longer ones
+without. The short stretches between numbered junctions (Netherlands, Belgium, Germany and others) are made into
+round trips of 12 to 85 km, whose ids are above 2^42 and not OpenStreetMap's. The lines are in `lines/<relation id % 4096>.bin`, like the walking routes.
 `cells/<lat>_<lon>.bin`, one per 1° × 1° square, lists the routes that pass through it: raw-deflate JSON
 `{"v":1,"r":[["relation-<id>", name, tags, "<encoded polyline>"], ...]}`, where the polyline holds one point of
 the route for every 0.02° it passes through. Built by `packs/build_bikeroutes.py`

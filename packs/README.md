@@ -16,6 +16,8 @@ Weekly files with every free spot Oasis knows about, built from OpenStreetMap
 - `build-trails.yml`: the weekly run for those lines; it publishes to the `trails` branch.
 - `build_bikeroutes.py`: every bike and mountain bike route, from the same planet file: the lines, and per square
   the routes that pass through it. Needs `build_trails.py` next to it.
+- `bike_tours.py`: makes round trips from the stretches between numbered bike junctions (Netherlands, Belgium, Germany
+  and others) for `build_bikeroutes.py`, and names routes after the places they pass.
 - `build-bikeroutes.yml`: the weekly run for those; it publishes to the `bikes` branch.
 - `build-packs.yml`: the weekly GitHub Actions run; it publishes to the `data` branch.
 
