@@ -2,7 +2,7 @@
 
 Each source returns rows (category, id, lat, lon, name, tags). Ids carry a source prefix
 ("geodae:", "eea:", "senv:", "twtoilet:") so the app can credit each source by name.
-A source that fails is skipped with a message; the weekly build carries on without it.
+A source that's down keeps its places from the last build that had them.
 
 Sources and licences:
   geodae    France, Géo'DAE national defibrillator base (Atlasanté), Licence Ouverte 2.0
@@ -11,8 +11,11 @@ Sources and licences:
   twtoilet  Taiwan, public toilets (Ministry of Environment), Open Government Data License Taiwan 1.0
 """
 import csv
+import datetime
+import gzip
 import io
 import json
+import os
 import re
 import sys
 import time
@@ -190,24 +193,57 @@ def twtoilet():
 SOURCES = {"geodae": geodae, "eea": eea, "senv": senv, "twtoilet": twtoilet}
 
 
-def load(bbox=None):
-    """All specialist rows grouped by 1° square: {"lat_lon": {category: [[id, lat_e5, lon_e5, name, tags, 0]]}}."""
+# The copy of each source that goes along with every published build, for weeks when the source is down.
+PUBLISHED = "https://raw.githubusercontent.com/thedutchdesigner/oasis-data/overture/specialist/"
+# Used when there's no published copy either.
+LAST_GOOD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "last-good")
+
+
+def fresh(name, source):
+    """All rows of a source: [category, id, lat_e5, lon_e5, name, tags]. Raises when it's down or empty."""
+    rows = [[key, pid, round(lat * 1e5), round(lon * 1e5), label, {k: str(v) for k, v in tags.items() if v not in (None, "")}]
+            for key, pid, lat, lon, label, tags in source()]
+    if not rows:
+        raise ValueError("no rows")
+    return {"date": datetime.date.today().isoformat(), "rows": rows}
+
+
+def last_copy(name):
+    """The newest copy from a week when the source worked."""
+    try:
+        return json.loads(gzip.decompress(get(f"{PUBLISHED}{name}.json.gz", tries=2)))
+    except Exception:  # noqa: BLE001 - not published yet, or GitHub is busy
+        with open(os.path.join(LAST_GOOD, f"{name}.json.gz"), "rb") as fh:
+            return json.loads(gzip.decompress(fh.read()))
+
+
+def load(bbox=None, out=None):
+    """All specialist rows grouped by 1° square: {"lat_lon": {category: [[id, lat_e5, lon_e5, name, tags, 0]]}}.
+    A source that's down keeps its places from the last build that had them. With `out`, a copy of
+    every source is written to out/specialist for next time."""
     cells, counts = {}, {}
     for name, source in SOURCES.items():
         started, n = time.time(), 0
         try:
-            for key, pid, lat, lon, label, tags in source():
-                if bbox and not (bbox[0] <= lon <= bbox[2] and bbox[1] <= lat <= bbox[3]):
-                    continue
-                tags = {k: str(v) for k, v in tags.items() if v not in (None, "")}
-                tags["source"] = name
-                cell = f"{int(lat // 1)}_{int(lon // 1)}"
-                cells.setdefault(cell, {}).setdefault(key, []).append(
-                    [pid, round(lat * 1e5), round(lon * 1e5), label, tags, 0])
-                n += 1
+            data = fresh(name, source)
         except Exception as error:  # noqa: BLE001 - one broken source must not stop the weekly build
-            print(f"specialist {name}: skipped ({error})", flush=True)
-            continue
+            print(f"specialist {name}: down ({error})", flush=True)
+            try:
+                data = last_copy(name)
+            except Exception as missing:  # noqa: BLE001
+                print(f"specialist {name}: skipped, no earlier copy ({missing})", flush=True)
+                continue
+            print(f"specialist {name}: using the copy of {data['date']}", flush=True)
+        if out:
+            os.makedirs(os.path.join(out, "specialist"), exist_ok=True)
+            with open(os.path.join(out, "specialist", f"{name}.json.gz"), "wb") as fh:
+                fh.write(gzip.compress(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0))
+        for key, pid, lat, lon, label, tags in data["rows"]:
+            if bbox and not (bbox[0] <= lon / 1e5 <= bbox[2] and bbox[1] <= lat / 1e5 <= bbox[3]):
+                continue
+            cells.setdefault(f"{lat // 100_000}_{lon // 100_000}", {}).setdefault(key, []).append(
+                [pid, lat, lon, label, {**tags, "source": name}, 0])
+            n += 1
         counts[name] = n
         print(f"specialist {name:9} {n:>7} rows in {time.time() - started:.0f}s", flush=True)
     return cells, counts

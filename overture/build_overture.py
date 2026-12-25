@@ -94,7 +94,7 @@ os.makedirs(os.path.join(out, "cells"), exist_ok=True)
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import specialist  # noqa: E402 - specialist open datasets merged into the same squares
-extra, extra_counts = specialist.load(bbox)
+extra, extra_counts = specialist.load(bbox, None if bbox else out)
 
 def named_farm(code, name):
     """(app category, kind) of a petting farm or farm shop, going by its name; None for anything else."""
