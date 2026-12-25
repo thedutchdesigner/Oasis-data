@@ -18,7 +18,8 @@ personal data: it is only map data from open sources.
 - `overture/specialist.py` adds official open datasets to the same squares, with an id prefix per source:
   France's defibrillators (`geodae:`), EU bathing water sites with their quality class (`eea:`),
   Swedish shelters, fire pits, privies, viewpoints and tent sites in protected areas (`senv:`)
-  and Taiwan's public toilets (`twtoilet:`). A source that fails one week is skipped that week.
+  and Taiwan's public toilets (`twtoilet:`). When a source is down, its places from the last build that had them are kept
+  (`specialist/` on the `overture` branch, or `overture/last-good/`).
 - The app adds these on top of OpenStreetMap and drops any that duplicate an OSM spot.
 
 ## Map packs (`data` branch)
