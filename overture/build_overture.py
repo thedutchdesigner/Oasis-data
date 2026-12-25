@@ -27,6 +27,8 @@ CATEGORIES = {
     "viewpoint": ({"scenic_viewpoint", "skyline", "lookout"}, set()),
     "walks": ({"hiking_trail", "recreational_trail_or_path"}, set()),
     "restarea": ({"rest_stop"}, set()),
+    # Can cost money; the app says "Price unknown". Campgrounds are left out: many are for tents or cabins only.
+    "overnight": ({"rv_park"}, set()),
     "sights": ({"monument", "sculpture_statue", "ruin", "castle", "palace", "fort", "lighthouse", "memorial_site",
                 "buddhist_place_of_worship", "hindu_place_of_worship"}, set()),
     "swim": ({"beach"}, set()),
@@ -35,7 +37,6 @@ CATEGORIES = {
     # Seasonal layers in the app: harvest markets in autumn, ice rinks in winter.
     "harvest": ({"farmers_market"}, set()),
     "icerink": ({"ice_skating_rink"}, set()),
-    "food": ({"food_bank"}, set()),
     "books": ({"community_book_box"}, set()),
     "coffee": (set(), {"cafe", "coffee_shop"}),
     "bakery": (set(), {"bakery"}),
@@ -57,6 +58,9 @@ OUTSIDE_ONLY = {"castle", "palace", "fort", "lighthouse"}
 # Codes that mix visitable places with offices, shops and clubs count only when the name says what it is.
 # Overture's "cave" (mostly wine cellars), "historic_site" and "botanical_garden" are too noisy to use.
 NAME_MUST_MATCH = {code: re.compile(pattern, re.I) for code, pattern in {
+    # Overture files static holiday parks, cabins and dealers under "rv_park" too.
+    "rv_park": r"\brv\b|\brvs\b|motor ?home|camper ?(park|plaats|stop|van)|wohnmobil|reisemobil|stellplatz|camping[- ]?cars?\b"
+               r"|auto ?caravan|area (di )?sosta|sosta camper|rvパーク",
     "farmers_market": r"market|marché|markt|mercato|mercado|mercat|feira|marknad|torg|bazaar|pazar",
     "nature_reserve": r"reserve|réserve|reserva|riserva|reservat|naturschutz|nature|natuur|park|parc|marsh|moor|wetland|sanctuary",
     "buddhist_place_of_worship": r"temple|tempel|\bwat\b|pagoda|monastery|kloster|vihara|stupa|shrine|\bji\b|寺|วัด|chùa",
@@ -81,7 +85,7 @@ KIND_TAGS = {
     "fort": {"historic": "fort"}, "lighthouse": {"historic": "lighthouse"}, "memorial_site": {"historic": "memorial"},
     "buddhist_place_of_worship": {"religion": "buddhist"}, "hindu_place_of_worship": {"religion": "hindu"},
     "community_garden": {"garden:type": "community"}, "petting_zoo": {"zoo": "petting_zoo"},
-    "waterfall": {"waterway": "waterfall"}, "farm_shop": {"shop": "farm"},
+    "waterfall": {"waterway": "waterfall"}, "farm_shop": {"shop": "farm"}, "rv_park": {"tourism": "caravan_site"},
 }
 
 release, out = sys.argv[1], sys.argv[2]
