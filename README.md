@@ -14,7 +14,7 @@ personal data: it is only map data from open sources.
   playgrounds, dog parks, beaches, courts and skate parks, community gardens, food banks,
   book boxes, cafés, bakeries, post offices, ice cream, pharmacies, emergency departments and
   metro stations. Also castles, forts, lighthouses, temples, waterfalls, nature reserves,
-  farmers' markets and ice rinks.
+  farmers' markets, ice rinks and RV parks (whose names say so).
 - `overture/specialist.py` adds official open datasets to the same squares, with an id prefix per source:
   France's defibrillators (`geodae:`), EU bathing water sites with their quality class (`eea:`),
   Swedish shelters, fire pits, privies, viewpoints and tent sites in protected areas (`senv:`)

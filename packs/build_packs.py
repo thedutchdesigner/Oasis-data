@@ -22,8 +22,8 @@ import osmium
 
 BUCKET, REGION = "s3://osm-planet-eu-central-1", "eu-central-1"
 # Listed in every square, even when empty: the app reads a square without them as one from
-# before trails were added, and downloads it again (see Packs.swift).
-ALWAYS_LISTED = ["walks"]
+# before they were added, and downloads it again (`alwaysListed` in Models.swift).
+ALWAYS_LISTED = ["walks", "overnight"]
 # Tags too common to search the planet by when the filter has another one.
 COMMON = {("natural", "tree"), ("type", "route")}
 # Squares that must have drinking water, or something is badly wrong: Zurich, Amsterdam, London,
