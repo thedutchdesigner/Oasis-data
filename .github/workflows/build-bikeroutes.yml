@@ -1,0 +1,37 @@
+# Weekly bike routes of the whole world for Oasis. Lives in the public oasis-data repository, where
+# minutes are free (packs/ from the app repo at packs/, this file in .github/workflows/).
+# Publishes to the "bikes" branch: index.json, lines/<n>.bin and cells/<lat>_<lon>.bin.
+name: build-bikeroutes
+on:
+  schedule:
+    - cron: "0 9 * * 0"   # Sundays 09:00 UTC: the week's planet file reaches Amazon on Saturday
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: build-bikeroutes
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          pip install -q osmium numpy shapely
+          osmium --version | head -1
+          df -h / /mnt; free -h
+      - name: Build routes
+        # Stops with an error, and publishes nothing, when anything is missing.
+        run: python3 -u packs/build_bikeroutes.py "$RUNNER_TEMP/work" "$RUNNER_TEMP/site"
+      - name: Publish to the bikes branch
+        run: |
+          cd "$RUNNER_TEMP/site"
+          du -sh .
+          git init -q -b bikes
+          git config user.name "oasis-packs"
+          git config user.email "oasis-packs@users.noreply.github.com"
+          git config http.postBuffer 524288000
+          git add -A
+          git commit -qm "Bike routes $(date -u +%F)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bikes

@@ -33,9 +33,18 @@ The line of every named walk and hike in OpenStreetMap, in 4096 small files: `li
 raw-deflate JSON `{"v":1,"r":{"<relation id>":["<encoded polyline>", ...]}}`. Built by
 `packs/build_trails.py` (`.github/workflows/build-trails.yml`, Sundays and on demand).
 
+## Bike routes (`bikes` branch)
+
+Every signed bike and mountain bike route in OpenStreetMap that has a name or a number, without the stretches
+between numbered junctions. The lines are in `lines/<relation id % 4096>.bin`, like the walking routes.
+`cells/<lat>_<lon>.bin`, one per 1° × 1° square, lists the routes that pass through it: raw-deflate JSON
+`{"v":1,"r":[["relation-<id>", name, tags, "<encoded polyline>"], ...]}`, where the polyline holds one point of
+the route for every 0.02° it passes through. Built by `packs/build_bikeroutes.py`
+(`.github/workflows/build-bikeroutes.yml`, Sundays and on demand).
+
 ## Licences
 
-Map packs and walking routes: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
+Map packs, walking routes and bike routes: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
 [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 Overture Maps places: © Overture Maps Foundation, under
