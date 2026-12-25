@@ -43,12 +43,10 @@
    "[\"amenity\"=\"device_charging_station\"][\"fee\"!=\"yes\"]",
    "[\"device_charging\"][\"device_charging\"!=\"no\"][\"fee\"!=\"yes\"]"
   ],
-  "food": [
+  "foodsharing": [
    "[\"amenity\"=\"food_sharing\"]",
    "[\"amenity\"=\"community_fridge\"]",
-   "[\"amenity\"=\"give_box\"][\"give_box:type\"~\"food\"]",
-   "[\"amenity\"=\"social_facility\"][\"social_facility\"=\"soup_kitchen\"]",
-   "[\"amenity\"=\"social_facility\"][\"social_facility\"=\"food_bank\"]"
+   "[\"amenity\"=\"give_box\"][\"give_box:type\"~\"food\"]"
   ],
   "givebox": [
    "[\"amenity\"=\"give_box\"]",
@@ -102,6 +100,16 @@
    "[\"amenity\"=\"bicycle_repair_station\"]",
    "[\"amenity\"=\"compressed_air\"][\"fee\"!=\"yes\"]",
    "[\"service:bicycle:pump\"=\"yes\"][\"service:bicycle:pump:fee\"!=\"yes\"]"
+  ],
+  "bikeparking": [
+   "[\"amenity\"=\"bicycle_parking\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers|members)$\"]"
+  ],
+  "ebikecharging": [
+   "[\"amenity\"=\"charging_station\"][\"bicycle\"~\"^(yes|designated)$\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers|members)$\"]"
+  ],
+  "biketracks": [
+   "[\"cycling\"=\"pump_track\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers|members)$\"]",
+   "[\"leisure\"~\"^(track|pitch|bike_park)$\"][\"sport\"~\"bmx|mtb|pump\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers|members)$\"]"
   ],
   "books": [
    "[\"amenity\"=\"public_bookcase\"]",
@@ -189,6 +197,24 @@
    "[\"amenity\"=\"ice_cream\"]",
    "[\"shop\"=\"ice_cream\"]"
   ],
+  "bikerental": [
+   "[\"amenity\"=\"bicycle_rental\"][\"access\"!~\"^(private|no|members)$\"]"
+  ],
+  "bikeshops": [
+   "[\"shop\"=\"bicycle\"]"
+  ],
+  "indoorplay": [
+   "[\"leisure\"=\"indoor_play\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "zoo": [
+   "[\"tourism\"~\"^(zoo|aquarium)$\"][\"zoo\"!=\"petting_zoo\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "minigolf": [
+   "[\"leisure\"=\"miniature_golf\"][\"access\"!~\"^(private|no)$\"]"
+  ],
+  "toylibrary": [
+   "[\"amenity\"=\"toy_library\"][\"access\"!~\"^(private|no)$\"]"
+  ],
   "pharmacy": [
    "[\"amenity\"=\"pharmacy\"]"
   ],
@@ -230,18 +256,6 @@
    "[\"leisure\"=\"nature_reserve\"][\"access\"!~\"^(private|no)$\"]",
    "[\"boundary\"=\"national_park\"]",
    "[\"landuse\"=\"forest\"][\"name\"][\"access\"!~\"^(private|no)$\"]"
-  ],
-  "indoorplay": [
-   "[\"leisure\"=\"indoor_play\"][\"access\"!~\"^(private|no)$\"]"
-  ],
-  "zoo": [
-   "[\"tourism\"~\"^(zoo|aquarium)$\"][\"zoo\"!=\"petting_zoo\"][\"access\"!~\"^(private|no)$\"]"
-  ],
-  "minigolf": [
-   "[\"leisure\"=\"miniature_golf\"][\"access\"!~\"^(private|no)$\"]"
-  ],
-  "toylibrary": [
-   "[\"amenity\"=\"toy_library\"][\"access\"!~\"^(private|no)$\"]"
   ]
  },
  "kept": [
@@ -252,8 +266,10 @@
   "artwork_type",
   "ascent",
   "backrest",
+  "bicycle_parking",
   "bottle",
   "bottle_refill",
+  "capacity",
   "caravan_site",
   "caravans",
   "carbonated",
@@ -266,6 +282,7 @@
   "chilled",
   "cold_water",
   "covered",
+  "cycling",
   "defibrillator:location",
   "descent",
   "description",
@@ -303,6 +320,8 @@
   "maxstay",
   "memorial",
   "motorhome:overnight",
+  "mtb:scale",
+  "mtb:scale:imba",
   "natural",
   "network",
   "note",
@@ -312,12 +331,14 @@
   "power_supply",
   "price",
   "pump",
+  "ref",
   "religion",
   "roundtrip",
   "route",
   "sac_scale",
   "sanitary_dump_station",
   "seasonal",
+  "service:bicycle:repair",
   "shelter_type",
   "shop",
   "shower",

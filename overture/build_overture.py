@@ -37,7 +37,6 @@ CATEGORIES = {
     # Seasonal layers in the app: harvest markets in autumn, ice rinks in winter.
     "harvest": ({"farmers_market"}, set()),
     "icerink": ({"ice_skating_rink"}, set()),
-    "food": ({"food_bank"}, set()),
     "books": ({"community_book_box"}, set()),
     "coffee": (set(), {"cafe", "coffee_shop"}),
     "bakery": (set(), {"bakery"}),
