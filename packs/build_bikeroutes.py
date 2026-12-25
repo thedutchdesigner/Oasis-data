@@ -21,7 +21,7 @@ from build_trails import FILES, MUST_HAVE, SIDE_ROLES, encode, join, osmium_on, 
 
 KINDS = {"bicycle", "mtb"}
 TYPES = {"route", "superroute"}
-SIDE = SIDE_ROLES | {"link", "proposed"}
+SIDE = SIDE_ROLES | {"link", "proposed", "variant"}
 LINK_ROLES = {"connection", "approach", "link"}
 ONE_WAY = {"forward", "backward"}
 # Not there yet or no more, or only a short link to the real route.
@@ -135,11 +135,12 @@ def passes(lines):
     return squares
 
 def kilometres(tagged, measured):
-    """The length on the map tag when it makes sense, otherwise the measured one."""
+    """The length on the map tag when it makes sense, otherwise the measured one. Routes along both banks
+    of a river measure up to twice as long as they are to ride."""
     found = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(?:km)?\s*", tagged or "")
     if found:
         km = float(found[1].replace(",", "."))
-        if measured * 0.67 <= km <= measured * 1.5:
+        if measured * 0.45 <= km <= measured * 1.5:
             return km
     return measured
 
@@ -162,7 +163,9 @@ def main():
         lines = join([p for p, _ in pieces])
         if not lines:
             continue
-        length = sum(metres(p[2]) * (0.5 if h else 1) for p, h in pieces)
+        # A road that's in the route twice counts once.
+        once = {(p[0], p[1], len(p[2])): metres(p[2]) * (0.5 if h else 1) for p, h in pieces}
+        length = sum(once.values())
         tolerance = next(t for limit, t in DETAIL if length <= limit)
         if tolerance:
             lines = [thin(line, tolerance) for line in lines]
