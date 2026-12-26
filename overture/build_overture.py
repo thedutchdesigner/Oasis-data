@@ -7,7 +7,7 @@ name,tags,0],...]}}) and OUT_DIR/index.json ({"v":1,"built":ISO,"release":RELEAS
 
 Overture places: CDLA Permissive 2.0 / Apache 2.0 (no OpenStreetMap data inside).
 The app adds these on top of OpenStreetMap, dropping any that duplicate an OSM spot.
-specialist.py adds official open datasets (France AEDs, EU bathing water, Sweden outdoor spots,
+specialist.py adds official open datasets (AED registers, EU bathing water, Sweden outdoor spots,
 Taiwan toilets) to the same squares; see its header for sources and licences.
 """
 import datetime, json, os, re, sys, zlib

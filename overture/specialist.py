@@ -9,9 +9,11 @@ Sources and licences:
   eea       EU bathing water sites and their latest quality class (European Environment Agency), CC BY 4.0
   senv      Sweden, outdoor facilities in protected areas (Naturvårdsverket), CC0
   twtoilet  Taiwan, public toilets (Ministry of Environment), Open Government Data License Taiwan 1.0
+  aed...    official defibrillator registers of eight more cities and regions, see defibrillators.py
 """
 import csv
 import datetime
+import functools
 import gzip
 import io
 import json
@@ -21,6 +23,8 @@ import sys
 import time
 import zlib
 import urllib.request
+
+import defibrillators
 
 UA = {"User-Agent": "oasis-data weekly build (github.com/thedutchdesigner/oasis-data)"}
 
@@ -190,7 +194,8 @@ def twtoilet():
         yield "toilets", f"twtoilet:{rlat:.3f},{rlon:.3f}:{zlib.crc32(base.encode()):08x}", s["lat"], s["lon"], s["name"], s["tags"]
 
 
-SOURCES = {"geodae": geodae, "eea": eea, "senv": senv, "twtoilet": twtoilet}
+SOURCES = {"geodae": geodae, "eea": eea, "senv": senv, "twtoilet": twtoilet,
+           **{name: functools.partial(register, get) for name, register in defibrillators.REGISTERS.items()}}
 
 
 # The copy of each source that goes along with every published build, for weeks when the source is down.

@@ -18,7 +18,8 @@ personal data: it is only map data from open sources.
 - `overture/specialist.py` adds official open datasets to the same squares, with an id prefix per source:
   France's defibrillators (`geodae:`), EU bathing water sites with their quality class (`eea:`),
   Swedish shelters, fire pits, privies, viewpoints and tent sites in protected areas (`senv:`)
-  and Taiwan's public toilets (`twtoilet:`). When a source is down, its places from the last build that had them are kept
+  Taiwan's public toilets (`twtoilet:`) and eight official defibrillator registers (`aed…:`, see
+  `overture/defibrillators.py` for the list and the rules for adding one). When a source is down, its places from the last build that had them are kept
   (`specialist/` on the `overture` branch, or `overture/last-good/`).
 - The app adds these on top of OpenStreetMap and drops any that duplicate an OSM spot.
 
@@ -44,5 +45,13 @@ Specialist sources:
 - Bathing water quality, © European Environment Agency (EEA): [CC BY 4.0](https://www.eea.europa.eu/en/legal-notice).
 - Friluftsliv, anordningar (Naturvårdsverket, Sweden): CC0.
 - Public toilets (Ministry of Environment, Taiwan): [Open Government Data License, version 1.0](https://data.gov.tw/license).
+- Defibrillators in Catalonia, Generalitat de Catalunya, Departament de Salut:
+  [open information licence](https://analisi.transparenciacatalunya.cat/d/wpud-ukyg), source named.
+- Defibrillators in Madrid (Comunidad de Madrid), the Basque Country (Open Data Euskadi), Emilia-Romagna
+  (regional register, Comune di Bologna), Vienna (Stadt Wien) and Basel (Kanton Basel-Stadt):
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: vehicles left out, one place per position.
+- Defibrillators in New York City (NYC REMSCO): [NYC Open Data](https://data.cityofnewyork.us/d/2er2-jqsx).
+- Defibrillators in Hong Kong, Fire Services Department, via
+  [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions), which owns the rights to the data.
 
 The scripts in this repository are MIT licensed.
