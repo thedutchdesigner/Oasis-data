@@ -204,6 +204,16 @@
   "bikeshops": [
    "[\"shop\"=\"bicycle\"]"
   ],
+  "campservice": [
+   "[\"amenity\"=\"sanitary_dump_station\"][\"access\"!~\"^(private|no|members|customers|destination)$\"]",
+   "[\"sanitary_dump_station\"~\"^(yes|public)$\"][\"tourism\"!~\"^(camp_site|camp_pitch)$\"][\"leisure\"!=\"marina\"][\"seamark:type\"!=\"harbour\"][\"access\"!~\"^(private|no|members|customers)$\"]",
+   "[\"sanitary_dump_station\"~\"^(yes|public)$\"][\"tourism\"~\"^(camp_site|camp_pitch)$\"][\"access\"~\"^(yes|public|permissive)$\"]",
+   "[\"amenity\"=\"water_point\"][\"motorhome\"~\"^(yes|designated)$\"][\"drinking_water\"!=\"no\"][\"access\"!~\"^(private|no|members|customers)$\"]",
+   "[\"amenity\"=\"water_point\"][\"caravan\"~\"^(yes|designated)$\"][\"drinking_water\"!=\"no\"][\"access\"!~\"^(private|no|members|customers)$\"]"
+  ],
+  "fuel": [
+   "[\"amenity\"=\"fuel\"][\"access\"!~\"^(private|no|members)$\"]"
+  ],
   "indoorplay": [
    "[\"leisure\"=\"indoor_play\"][\"access\"!~\"^(private|no)$\"]"
   ],
@@ -284,6 +294,7 @@
   "check_date:opening_hours",
   "chilled",
   "cold_water",
+  "compressed_air",
   "covered",
   "cycling",
   "defibrillator:location",
@@ -307,6 +318,13 @@
   "fountain",
   "from",
   "fuel",
+  "fuel:adblue",
+  "fuel:cng",
+  "fuel:diesel",
+  "fuel:e10",
+  "fuel:lpg",
+  "fuel:octane_95",
+  "fuel:octane_98",
   "garden:type",
   "healthcare",
   "historic",
@@ -340,6 +358,8 @@
   "route",
   "sac_scale",
   "sanitary_dump_station",
+  "sanitary_dump_station:chemical_toilet",
+  "sanitary_dump_station:grey_water",
   "seasonal",
   "service:bicycle:repair",
   "shelter_type",
@@ -365,6 +385,7 @@
   "url",
   "water",
   "water_characteristic",
+  "water_point",
   "water_quality",
   "water_source",
   "waterway",
