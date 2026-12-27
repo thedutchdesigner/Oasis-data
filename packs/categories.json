@@ -25,6 +25,10 @@
   "farmshops": [
    "[\"shop\"=\"farm\"][\"access\"!~\"^(private|no)$\"]"
   ],
+  "sportsclubs": [
+   "[\"club\"=\"sport\"]",
+   "[\"leisure\"=\"sports_centre\"][\"access\"!~\"^(yes|public|permissive)$\"]"
+  ],
   "toilets": [
    "[\"amenity\"=\"toilets\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
    "[\"toilets\"=\"yes\"][\"toilets:fee\"=\"no\"]",
