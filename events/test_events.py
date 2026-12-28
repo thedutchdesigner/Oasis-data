@@ -1,7 +1,7 @@
 """Checks of the rules in build_events.py that go wrong quietly. Run: python3 events/test_events.py"""
 import datetime as dt, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import build_events as b
+import build_events as b, permits as p
 
 day = dt.date.fromisoformat
 utc = lambda text: b.when(text)
@@ -37,4 +37,47 @@ row = {"id": "1", "kind": "fair", "name": "Street fair in Ede", "town": "Ede", "
 assert len(b.without_doubles([row, {**row, "id": "2", "lat": 52.001}, {**row, "id": "3", "lat": 52.1}])) == 2
 week = lambda step, n: {((today + dt.timedelta(days=i * step)).isoformat(),) * 2 for i in range(n)}
 assert b.is_stall(week(1, 14), today) and not b.is_stall(week(7, 5), today)
+
+# City permits: every city writes them in its own way.
+amsterdam = ("Verleend: het houden van evenement Upload_Stoffenbeurs ter hoogte van Plein 1 in Amsterdam Datum van: {} Datum t/m: {} Tijd van: 10:00 "
+             "Tijd tot: {} Bezoekers drukste moment: {} Activiteiten: {} Verzonden naar aanvrager op: 12-10-2026 Kenmerk gemeente: Z/26/1 Het besluit")
+granted = "Besluit evenementenvergunning Verleend ter hoogte van Plein 1"
+def read(first="31-12-2026", last="31-12-2026", end="16.30", visitors=250, about="Stoffen", title=granted):
+    return p.read("Amsterdam", title, amsterdam.format(first, last, end, visitors, about))
+def wanted(e): return p.is_wanted(e, b.PRIVATE)
+e = read()
+assert (e["name"], e["days"], e["time"], e["status"], e["case"]) == ("Stoffenbeurs", [(day("2026-12-31"),) * 2], ["10:00", "16:30"], "granted", "Z/26/1") and wanted(e)
+assert read(last="01-01-2027", end="01:00")["days"] == [(day("2026-12-31"),) * 2]  # the night after
+assert not wanted(read(last="30-12-2027")) and not wanted(read(visitors=20)) and not wanted(read(about="Diner voor genodigden"))
+assert read(title="Besluit evenementenvergunning Geweigerd ter hoogte van Plein 1")["status"] == "off"
+e = p.read("Rotterdam", "Kerstmarkt", "Bijzonderheden Verleend het houden van een evenement bij Plein te Rotterdam Datum: zaterdag 12 december 2026 van 12:00 uur "
+           "tot 18:00 uur zondag 13 december 2026 van 12:00 uur tot 18:00 uur Kenmerk: 1-AVR26 Voor")
+assert (e["days"], e["status"]) == ([(day("2026-12-12"), day("2026-12-13"))], "granted")
+e = p.read("Utrecht", "", "zaaknummer: GU-1 Algemene kenmerken van het evenement: Naam evenement: Lichtjesavond Locatie: Park te Utrecht Data en tijden evenement : "
+           "Van 31 januari 2027 18:00 uur tot 31 januari 2027 20:00 uur Opbouw op 30 januari 2027")
+assert (e["name"], e["days"], e["time"], e["status"]) == ("Lichtjesavond", [(day("2027-01-31"),) * 2], ["18:00", "20:00"], "applied")
+def hague(line): return p.read("'s-Gravenhage", "", f"Algemene informatie {line} Ons kenmerk: VTH1 Stadsdeel")
+assert hague("Wijnfestival van 9 tot en met 11 april 2027")["days"] == [(day("2027-04-09"), day("2027-04-11"))]
+assert hague("B - Winterfeest op 28 december 2026 tot en met 3 januari 2027")["days"] == [(day("2026-12-28"), day("2027-01-03"))]
+assert p.hours("12:00 uur tot 18:00 uur 13 december van 12:00 uur tot 18:00") == (["12:00", "18:00"], 2) and p.hours("10:00 tot 12:00, 13:00 tot 15:00")[0] is None
+several = "zaaknummer: GU-1 Naam evenement: Feestweek Locatie: Park Data en tijden evenement Van 4 juli 2027 12:00 uur tot 6 juli 2027 18:00 uur Opbouw"
+assert p.read("Utrecht", "", several)["time"] is None  # the first and the last hour
+e = p.read("Utrecht", "", several.replace("4 juli 2027 12:00", "31 december 2026 17:00").replace("6 juli 2027 18:00", "1 januari 2027 01:00"))
+assert (e["days"], e["time"]) == ([(day("2026-12-31"),) * 2], ["17:00", "01:00"])
+assert p.tidy("KD - nieuwjaarsduik sloterplas amsterdam") == "Nieuwjaarsduik sloterplas Amsterdam" and p.tidy("CHINESE NEW YEAR 2027") == "Chinese New Year 2027"
+assert hague("Wijnfestival op 9 april 2027")["name"] == "Wijnfestival" and hague("Zonder datum") is None
+assert not wanted(hague("Straatfeest Lindestraat op 9 april 2027")) and not wanted(hague("Bruiloft op 9 april 2027"))
+
+# Applied for, then granted: once. Then withdrawn: gone.
+notice = {"city": "Utrecht", "case": "1", "date": "2027-01-01", "status": "applied", "name": "Lichtjesavond", "days": [["2027-02-12", "2027-02-12"]],
+          "time": None, "lat": 52.0, "lon": 5.1, "url": "https://example.com"}
+answer = {**notice, "date": "2027-02-01", "status": "granted"}
+assert [x["permit"] for x in p.listed({"a": notice}, today, 60)] == ["applied"]
+assert [x["permit"] for x in p.listed({"a": notice, "b": answer, "c": 0}, today, 60)] == ["granted"]
+assert p.listed({"a": notice, "b": {"city": "Utrecht", "case": "1", "date": "2027-02-01", "status": "off"}}, today, 60) == []
+assert p.listed({"a": notice}, day("2027-02-13"), 60) == []
+
+# The same event in both sources is listed once, with the permit's name.
+permitted = p.listed({"a": notice}, today, 60)
+assert b.together(permitted, [{**row, "lat": 52.001, "lon": 5.1}, row]) == permitted + [row]
 print("ok")

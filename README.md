@@ -41,6 +41,8 @@ Sundays and on demand); see `packs/README.md`.
   Use the shop's or organiser's page or a news article as the source; don't copy other people's lists.
 - **Events** are Dutch markets, festivals, street fairs, funfairs and concerts for which a town closes a street, from
   the national road traffic database (NDW). It has the place and the days, not the programme.
+  Amsterdam, Rotterdam, The Hague and Utrecht come from the event permits they publish instead (`events/permits.py`).
+  `permit` says whether it's `granted` or only `applied` for. Neither source says what an event costs.
 
 ## Licences
 
@@ -67,7 +69,8 @@ Specialist sources:
 - Defibrillators in Hong Kong, Fire Services Department, via
   [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions), which owns the rights to the data.
 
-Dutch events: [NDW](https://opendata.ndw.nu), CC0. Positions of pop-ups: addresses from PDOK / Kadaster (BAG, public domain)
+Dutch events: [NDW](https://opendata.ndw.nu), CC0, and event permits from the
+[official gazettes](https://data.overheid.nl/dataset/officiele-bekendmakingen), CC0. Positions of pop-ups: addresses from PDOK / Kadaster (BAG, public domain)
 and swisstopo, © [swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices).
 
 The scripts in this repository are MIT licensed.

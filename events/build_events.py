@@ -16,10 +16,13 @@ Events come from the NDW, the Dutch national road traffic database (CC0): towns 
 streets close for an event. So it has the place and the days, but not the programme. Its hours are those
 of the closed street, often from early in the morning, and are left out. Its free text can name people:
 only titles that pass `title` below are used.
+
+The big cities hardly report there. Their events come from the permits they publish (permits.py).
 """
 import datetime as dt, gzip, json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
+from permits import overlap, permits
 
 FEED = "https://opendata.ndw.nu/planningsfeed_wegwerkzaamheden_en_evenementen.xml.gz"
 AGENT = "oasis-data/1.0 (+https://github.com/thedutchdesigner/oasis-data)"
@@ -227,6 +230,14 @@ def without_doubles(events):
     return kept
 
 
+def together(permitted, closed):
+    """City permits and closed streets in one list. The permit knows the event's name, so it wins."""
+    def is_known(e):
+        return any(math.hypot((p["lat"] - e["lat"]) * 111_320, (p["lon"] - e["lon"]) * 111_320 * math.cos(math.radians(e["lat"]))) < 400
+                   and overlap(p["days"], e["days"]) for p in permitted)
+    return permitted + [e for e in closed if not is_known(e)]
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     offline, feed = "--offline" in sys.argv, None
@@ -249,7 +260,10 @@ def main():
         entries = json.load(fh)
     assert len({p["id"] for p in entries}) == len(entries), "two pop-ups with the same id"
     print("Pop-ups:")
-    shops, state = popups(entries, before("state.json", {}), today, offline)
+    known = before("state.json", {})
+    shops, state = popups(entries, known, today, offline)
+    print("City permits:")
+    permitted, state["permits"] = ([], known.get("permits", {})) if offline else permits(known.get("permits", {}), today, AHEAD, fetch, PRIVATE)
 
     try:
         if feed is None:
@@ -263,7 +277,7 @@ def main():
     except Exception as error:
         # The app drops days that are over by itself, so the last good list stays useful.
         print("NDW feed failed, keeping the last list:", error)
-        events = before("events.json", {}).get("events", [])
+        events = [e for e in before("events.json", {}).get("events", []) if "permit" not in e]
         if not events:
             raise
     finally:
@@ -271,11 +285,12 @@ def main():
         if os.path.exists(temporary):
             os.remove(temporary)
 
+    events = together(permitted, events)
     built = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
     for name, content in (("events.json", {"v": 1, "built": built, "popups": shops, "events": events}), ("state.json", state)):
         with open(os.path.join(out_dir, name), "w") as fh:
             json.dump(content, fh, ensure_ascii=False, separators=(",", ":"))
-    print(len(shops), "pop-ups,", len(events), "events,", os.path.getsize(os.path.join(out_dir, "events.json")) // 1000, "kB")
+    print(len(shops), "pop-ups,", len(events), "events of which", len(permitted), "from permits,", os.path.getsize(os.path.join(out_dir, "events.json")) // 1000, "kB")
 
 
 if __name__ == "__main__":
