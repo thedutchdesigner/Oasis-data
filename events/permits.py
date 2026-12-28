@@ -19,7 +19,7 @@ SEARCH = "https://repository.overheid.nl/sru?"
 CITIES = {"Amsterdam": "Amsterdam", "Rotterdam": "Rotterdam", "'s-Gravenhage": "Den Haag", "Utrecht": "Utrecht"}
 BACK = 270            # days: notices older than this are for events that are over, nearly always
 PAGE = 100
-MOST_TIME = 18 * 60   # seconds for all cities: only the first run needs that long
+MOST_TIME = 75 * 60   # seconds: the first run reads some 2,400 notices, and the server doesn't like haste
 LONG, LONGEST = 14, 130   # days: something longer than LONG has to be a thing that's open every day
 FEWEST_VISITORS = 50
 
@@ -211,27 +211,29 @@ def patiently(job, waits=(5, 20, 60)):
 
 def permits(known, today, ahead, fetch, contact):
     """The events, and what to remember for the next run."""
-    state, stop = {}, time.monotonic() + MOST_TIME
+    state, new = {}, {}
     for city in CITIES:
         try:
-            records = list(notices(city, today, fetch))
+            records = {part(r"<dcterms:identifier>(.*?)<", record): record for record in patiently(lambda: list(notices(city, today, fetch)))}
         except Exception as error:
             print(f"  {city}: search failed, using what was known: {error}")
             state.update({k: v for k, v in known.items() if v and v["city"] == city})
             continue
-        records = {part(r"<dcterms:identifier>(.*?)<", record): record for record in records}
         state.update({number: known[number] for number in records if number in known})
-        new = sorted((number for number in records if number not in known), reverse=True)  # the latest first
-        failed, waiting = collections.Counter(), 0
-        for number in new:
-            if time.monotonic() > stop:
-                waiting += 1
-                continue
-            try:
-                state[number] = patiently(lambda: look_up(city, records[number], fetch, today, contact))
-            except Exception as error:  # next time
-                failed[str(error)[:60]] += 1
-        print(f"  {city}: {len(records)} notices, {len(new)} new, {waiting} left for the next run, {failed.total()} couldn't be opened", dict(failed) or "")
+        unread = {number: (city, record) for number, record in records.items() if number not in known}
+        new.update(unread)
+        print(f"  {city}: {len(records)} notices, {len(unread)} new")
+    # The latest first, whatever the city, for when there are too many for one run.
+    failed, waiting, stop = collections.Counter(), 0, time.monotonic() + MOST_TIME
+    for number in sorted(new, key=lambda n: [int(x) for x in re.findall(r"\d+", n)], reverse=True):
+        if time.monotonic() > stop:
+            waiting += 1
+            continue
+        try:
+            state[number] = patiently(lambda: look_up(*new[number], fetch, today, contact))
+        except Exception as error:  # next time
+            failed[str(error)[:60]] += 1
+    print(f"  {waiting} left for the next run, {sum(failed.values())} couldn't be opened", dict(failed) or "")
     return listed(state, today, ahead), state
 
 
