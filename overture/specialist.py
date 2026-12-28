@@ -10,6 +10,7 @@ Sources and licences:
   senv      Sweden, outdoor facilities in protected areas (Naturvårdsverket), CC0
   twtoilet  Taiwan, public toilets (Ministry of Environment), Open Government Data License Taiwan 1.0
   aed...    official defibrillator registers of eight more cities and regions, see defibrillators.py
+  frtour, filipas, dkfa, odh  France, Finland, Denmark and South Tyrol, see europe.py
 """
 import csv
 import datetime
@@ -25,6 +26,7 @@ import zlib
 import urllib.request
 
 import defibrillators
+import europe
 
 UA = {"User-Agent": "oasis-data weekly build (github.com/thedutchdesigner/oasis-data)"}
 
@@ -195,7 +197,7 @@ def twtoilet():
 
 
 SOURCES = {"geodae": geodae, "eea": eea, "senv": senv, "twtoilet": twtoilet,
-           **{name: functools.partial(register, get) for name, register in defibrillators.REGISTERS.items()}}
+           **{name: functools.partial(register, get) for name, register in {**defibrillators.REGISTERS, **europe.REGISTERS}.items()}}
 
 
 # The copy of each source that goes along with every published build, for weeks when the source is down.
