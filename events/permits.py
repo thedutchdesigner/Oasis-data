@@ -19,7 +19,7 @@ SEARCH = "https://repository.overheid.nl/sru?"
 CITIES = {"Amsterdam": "Amsterdam", "Rotterdam": "Rotterdam", "'s-Gravenhage": "Den Haag", "Utrecht": "Utrecht"}
 BACK = 270            # days: notices older than this are for events that are over, nearly always
 PAGE = 100
-MOST_TIME = 75 * 60   # seconds: the first run reads some 2,400 notices, and the server doesn't like haste
+MOST_TIME = 15 * 60   # seconds: what's left is for the next run. The server doesn't like haste
 LONG, LONGEST = 14, 130   # days: something longer than LONG has to be a thing that's open every day
 FEWEST_VISITORS = 50
 

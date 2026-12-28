@@ -261,6 +261,9 @@ def main():
     assert len({p["id"] for p in entries}) == len(entries), "two pop-ups with the same id"
     print("Pop-ups:")
     known = before("state.json", {})
+    if not known.get("permits"):  # the first run: what was read on 28 December 2026, so it doesn't have to read 2,400 notices
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "first_permits.json")) as fh:
+            known["permits"] = json.load(fh)
     shops, state = popups(entries, known, today, offline)
     print("City permits:")
     permitted, state["permits"] = ([], known.get("permits", {})) if offline else permits(known.get("permits", {}), today, AHEAD, fetch, PRIVATE)
