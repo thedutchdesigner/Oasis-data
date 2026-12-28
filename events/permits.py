@@ -6,19 +6,20 @@ CITIES is left out: without a reader the dates can't be trusted. The gazette say
 - Amsterdam: applications, and whether the permit was granted, refused or withdrawn;
 - Rotterdam: granted permits;
 - The Hague and Utrecht: applications only, never the answer. Those stay "applied".
-It never says what an event costs.
+It never gives a price. Now and then Amsterdam's description says it's free to get in.
 
 Left out, going by the name and Amsterdam's description: private parties, parties for one street, company
 and student events, promotion, filming, and permits that cover a whole season or year.
 
 Every notice is opened once. `state` remembers what was in it: {id: event} or {id: 0} when it's of no use.
 """
-import concurrent.futures, datetime as dt, html, re, urllib.parse
+import collections, datetime as dt, html, re, time, urllib.error, urllib.parse
 
 SEARCH = "https://repository.overheid.nl/sru?"
 CITIES = {"Amsterdam": "Amsterdam", "Rotterdam": "Rotterdam", "'s-Gravenhage": "Den Haag", "Utrecht": "Utrecht"}
 BACK = 270            # days: notices older than this are for events that are over, nearly always
 PAGE = 100
+MOST_TIME = 18 * 60   # seconds for all cities: only the first run needs that long
 LONG, LONGEST = 14, 130   # days: something longer than LONG has to be a thing that's open every day
 FEWEST_VISITORS = 50
 
@@ -34,6 +35,8 @@ PRIVATE = re.compile(
     r"|t\.b\.d|testen|ingetrokken|geannuleerd|uitvaart|\brouw|(?<!\w)evenementen\b", re.I)
 PRIVATE_ABOUT = re.compile(r"besloten|genodigden|op uitnodiging|invitation|personeel|medewerkers|werknemers|collega|relaties|onze klanten|netwerk"
                            r"|zakendoen|vrienden en familie|familie en vrienden|verjaardag|bruiloft|studenten|leden van", re.I)
+# Free to get in, not free drinks or free planting.
+FREE = re.compile(r"gratis (toegankelijk|bekijken|toegang|entree)|(toegang|entree|deelname)(:| is)? gratis|is een gratis [^.]{0,30}(festival|concert|markt)", re.I)
 EVERY_DAY = re.compile(r"ijsbaan|schaats|on ice|kerst|winter|circus|kermis|licht|light|expo|tentoonstelling", re.I)
 KINDS = [("winter market", r"(kerst|winter)\w*[ -]?\w*markt"), ("market", r"markt|market|beurs|bazaar"), ("fair", r"braderie|\bfair\b"),
          ("funfair", r"kermis"), ("circus", r"circus"), ("ice rink", r"ijsbaan|schaats|on ice"), ("light art", r"light festival|lumi[eè]re|lichtjes|light walk"),
@@ -148,7 +151,7 @@ def read(city, title, text):
     if clock and len(spans) == 1 and clock[1] < "06:00" and clock[1] < clock[0]:  # the night after its last day
         first, last = spans[0]
         spans = [(first, max(first, last - dt.timedelta(days=1)))]
-    return {"case": case, "name": name, "days": spans, "time": clock, "status": status, "longest": longest,
+    return {"case": case, "name": name, "days": spans, "time": clock, "status": status, "longest": longest, "free": bool(FREE.search(about)),
             "private": bool(PRIVATE.search(name) or PRIVATE_ABOUT.search(about) or (visitors and int(visitors) < FEWEST_VISITORS))}
 
 
@@ -187,13 +190,28 @@ def look_up(city, record, fetch, today, contact):
         return known
     if not point or not is_wanted(e, contact) or max(last for _, last in e["days"]) < today:
         return 0
-    return {**known, "name": e["name"], "days": [[a.isoformat(), b.isoformat()] for a, b in e["days"]], "time": e["time"],
+    return {**known, "name": e["name"], "days": [[a.isoformat(), b.isoformat()] for a, b in e["days"]], "time": e["time"], "free": e["free"],
             "lat": round(float(point[1]), 5), "lon": round(float(point[2]), 5), "url": html.unescape(link[1])}
+
+
+def patiently(job, waits=(5, 20, 60)):
+    """Tries again when the server says it's too busy, or drops the connection."""
+    for wait in waits:
+        try:
+            return job()
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504):
+                raise
+            after = error.headers.get("Retry-After") or ""
+            time.sleep(min(int(after), 120) if after.isdigit() else wait)
+        except OSError:
+            time.sleep(wait)
+    return job()
 
 
 def permits(known, today, ahead, fetch, contact):
     """The events, and what to remember for the next run."""
-    state = {}
+    state, stop = {}, time.monotonic() + MOST_TIME
     for city in CITIES:
         try:
             records = list(notices(city, today, fetch))
@@ -203,15 +221,17 @@ def permits(known, today, ahead, fetch, contact):
             continue
         records = {part(r"<dcterms:identifier>(.*?)<", record): record for record in records}
         state.update({number: known[number] for number in records if number in known})
-        new = [number for number in records if number not in known]
-        failed = 0
-        with concurrent.futures.ThreadPoolExecutor(4) as pool:
-            for number, job in [(n, pool.submit(look_up, city, records[n], fetch, today, contact)) for n in new]:
-                try:
-                    state[number] = job.result()
-                except Exception:  # next time
-                    failed += 1
-        print(f"  {city}: {len(records)} notices, {len(new)} new, {failed} couldn't be opened")
+        new = sorted((number for number in records if number not in known), reverse=True)  # the latest first
+        failed, waiting = collections.Counter(), 0
+        for number in new:
+            if time.monotonic() > stop:
+                waiting += 1
+                continue
+            try:
+                state[number] = patiently(lambda: look_up(city, records[number], fetch, today, contact))
+            except Exception as error:  # next time
+                failed[str(error)[:60]] += 1
+        print(f"  {city}: {len(records)} notices, {len(new)} new, {waiting} left for the next run, {failed.total()} couldn't be opened", dict(failed) or "")
     return listed(state, today, ahead), state
 
 
@@ -236,6 +256,8 @@ def listed(state, today, ahead):
             row["lat"], row["lon"], row["note"] = route
         if e["time"]:
             row["time"] = e["time"]
+        if e.get("free"):
+            row["fee"] = "no"
         out.append(row)
     return [{k: v for k, v in row.items() if k != "plain"} for row in out]
 

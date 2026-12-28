@@ -42,7 +42,7 @@ Sundays and on demand); see `packs/README.md`.
 - **Events** are Dutch markets, festivals, street fairs, funfairs and concerts for which a town closes a street, from
   the national road traffic database (NDW). It has the place and the days, not the programme.
   Amsterdam, Rotterdam, The Hague and Utrecht come from the event permits they publish instead (`events/permits.py`).
-  `permit` says whether it's `granted` or only `applied` for. Neither source says what an event costs.
+  `permit` says whether it's `granted` or only `applied` for. Neither source gives a price; `fee` is `no` when a permit says it's free to get in.
 
 ## Licences
 

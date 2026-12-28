@@ -67,6 +67,7 @@ assert (e["days"], e["time"]) == ([(day("2026-12-31"),) * 2], ["17:00", "01:00"]
 assert p.tidy("KD - nieuwjaarsduik sloterplas amsterdam") == "Nieuwjaarsduik sloterplas Amsterdam" and p.tidy("CHINESE NEW YEAR 2027") == "Chinese New Year 2027"
 assert hague("Wijnfestival op 9 april 2027")["name"] == "Wijnfestival" and hague("Zonder datum") is None
 assert not wanted(hague("Straatfeest Lindestraat op 9 april 2027")) and not wanted(hague("Bruiloft op 9 april 2027"))
+assert read(about="De tuin gratis bekijken")["free"] and not read(about="Live muziek en gratis drankjes")["free"]
 
 # Applied for, then granted: once. Then withdrawn: gone.
 notice = {"city": "Utrecht", "case": "1", "date": "2027-01-01", "status": "applied", "name": "Lichtjesavond", "days": [["2027-02-12", "2027-02-12"]],
