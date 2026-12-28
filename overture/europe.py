@@ -18,7 +18,10 @@ import functools
 import io
 import json
 import math
+import os
 import re
+import subprocess
+import tempfile
 import time
 import zlib
 
@@ -31,7 +34,7 @@ NEAR = {
 }
 # Metres within which two rows of one list are the same place typed twice. Tables, benches and courts may be neighbours.
 TWICE = {"benches": 10, "picnic": 25, "sports": 25, "icerink": 100, "overnight": 100, "library": 80}
-BRANCHES = "https://raw.githubusercontent.com/thedutchdesigner/oasis-data/"
+REPOSITORY = "https://github.com/thedutchdesigner/oasis-data"
 
 
 def line(text, limit=160):
@@ -282,12 +285,25 @@ def odh(get):
 
 # --- Only what Oasis doesn't have yet ---
 
-def published(get, branch):
-    """The names of the squares on a branch, and a function that reads one: {category: [[id, lat, lon, ...]]}."""
-    squares = json.loads(get(f"{BRANCHES}{branch}/index.json", timeout=60))["cells"]
+@functools.lru_cache(maxsize=None)
+def copy_of(branch):
+    """A local copy of a published branch. Reading hundreds of squares one by one gets refused by GitHub."""
+    folder = tempfile.mkdtemp(prefix=f"oasis-{branch}-")
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "--single-branch", "--branch", branch, REPOSITORY, folder],
+                   check=True, timeout=1200)
+    return folder
+
+
+def published(folder):
+    """A function that reads one published square: {category: [[id, lat, lon, ...]]}, empty when there's none."""
+    with open(os.path.join(folder, "index.json"), encoding="utf-8") as fh:
+        squares = json.load(fh)["cells"]
 
     def square(cell):
-        return json.loads(zlib.decompress(get(f"{BRANCHES}{branch}/cells/{cell}.bin", timeout=60), -15))["c"] if cell in squares else {}
+        if cell not in squares:
+            return {}
+        with open(os.path.join(folder, "cells", f"{cell}.bin"), "rb") as fh:
+            return json.loads(zlib.decompress(fh.read(), -15))["c"]
     return square
 
 
@@ -317,9 +333,9 @@ def only_new(rows, name, squares):
     edge = 0.01
     cells = {f"{math.floor(lat + a)}_{math.floor(lon + b)}" for _, _, lat, lon, _, _ in rows
              for a in (-edge, edge) for b in (-edge, edge)}
-    with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        for content in pool.map(lambda job: job[0](job[1]), [(s, c) for s in squares for c in sorted(cells)]):
-            for category, places in content.items():
+    for square in squares:
+        for cell in sorted(cells):
+            for category, places in square(cell).items():
                 for place in places:
                     if not str(place[0]).startswith(f"{name}:"):
                         learn(category, place[1] / 1e5, place[2] / 1e5)
@@ -334,7 +350,7 @@ def only_new(rows, name, squares):
 
 
 def new_places(get, name, source):
-    squares = [published(get, "data"), published(get, "overture")]
+    squares = [published(copy_of("data")), published(copy_of("overture"))]
     return only_new(source(get), name, squares)
 
 

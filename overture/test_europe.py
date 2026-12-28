@@ -2,6 +2,7 @@
 import json
 import os
 import sys
+import tempfile
 import unittest
 import zlib
 
@@ -62,14 +63,18 @@ class Europe(unittest.TestCase):
         packed = zlib.compressobj(9, zlib.DEFLATED, -15)
         cell = packed.compress(json.dumps(body).encode()) + packed.flush()
 
-        def get(url, **_):
-            return json.dumps({"cells": {"46_9": 1, "46_10": 1}}).encode() if url.endswith("index.json") else cell
+        folder = tempfile.mkdtemp()
+        os.mkdir(os.path.join(folder, "cells"))
+        with open(os.path.join(folder, "index.json"), "w") as fh:
+            json.dump({"cells": {"46_9": 1}}, fh)
+        with open(os.path.join(folder, "cells", "46_9.bin"), "wb") as fh:
+            fh.write(cell)
         rows = [("toilets", "x:1", 46.0, 10.0003, "", {}),       # 62 m away, across the edge of a square
                 ("toilets", "x:2", 46.01, 10.0, "", {}),         # new
                 ("toilets", "x:3", 46.0101, 10.0, "", {}),       # the same one again
                 ("overnight", "x:4", 46.5005, 10.5, "", {}),     # at a campsite Oasis has
                 ("water", "x:9", 46.4, 10.4, "", {})]            # its own place from last week stays
-        kept = [r[1] for r in europe.only_new(rows, "x", [europe.published(get, "data")])]
+        kept = [r[1] for r in europe.only_new(rows, "x", [europe.published(folder)])]
         self.assertEqual(kept, ["x:2", "x:9"])
 
 
