@@ -25,7 +25,7 @@ BUCKET, REGION = "s3://osm-planet-eu-central-1", "eu-central-1"
 # before they were added, and downloads it again (`alwaysListed` in Models.swift).
 ALWAYS_LISTED = ["walks", "overnight", "indoorplay", "zoo", "minigolf", "toylibrary", "farmshops",
                  "bikeparking", "ebikecharging", "biketracks", "bikerental", "bikeshops", "foodsharing",
-                 "campservice", "fuel"]
+                 "campservice", "fuel", "boutiques"]
 # Tags too common to search the planet by when the filter has another one.
 COMMON = {("natural", "tree"), ("type", "route")}
 # Squares that must have drinking water, or something is badly wrong: Zurich, Amsterdam, London,

@@ -187,6 +187,9 @@
   "bakery": [
    "[\"shop\"=\"bakery\"]"
   ],
+  "boutiques": [
+   "[\"shop\"~\"^(boutique|clothes)$\"][\"name\"][\"brand\"!~\".\"][\"brand:wikidata\"!~\".\"]"
+  ],
   "post": [
    "[\"amenity\"=\"post_office\"]"
   ],
