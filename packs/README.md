@@ -14,4 +14,7 @@ Weekly files with every free spot Oasis knows about, built from OpenStreetMap
   (`farmshops`) once they're in it.
 - `build-packs.yml`: the weekly GitHub Actions run; it publishes to the `data` branch.
 
+Playgrounds and parks also get `wf:area`: the square metres inside their outline, measured while building.
+The app shows "Large playground" from it (`PlaceSize.swift`). Places without an outline don't have it.
+
 The app reads `https://raw.githubusercontent.com/<owner>/oasis-data/data/index.json` and the squares around the user.

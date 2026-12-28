@@ -39,6 +39,11 @@ MAX_TAG = 320
 # There are hundreds of thousands of trails, some with thousands of ways: a few spread along the
 # route are enough for its middle, and keep the build within the runner's memory.
 MAX_TRAIL_MEMBERS = 8
+# Places that say how big they are: their outline is measured and kept, in square metres, as this tag
+# (`PlaceSize` in the app). An outline that can't be measured has no tag, never a guess.
+SIZED, AREA_TAG = {"playgrounds", "parks"}, "wf:area"
+# Enough points to measure an outline, and each of the lines that together make up a big one.
+MAX_OUTLINE, MAX_RING_LINES = 400, 200
 
 COND = re.compile(r'\[(!?)"([^"]+)"(?:(=|!=|~|!~)"([^"]*)"(,i)?)?\]')
 
@@ -122,13 +127,21 @@ def sample(items, limit):
         return items
     return [items[i * len(items) // limit] for i in range(limit)]
 
+def sample_line(items, limit):
+    """Like sample, but keeps both ends, so that lines still meet."""
+    if len(items) <= limit:
+        return items
+    return [items[i * (len(items) - 1) // (limit - 1)] for i in range(limit)]
+
 class Matches(osmium.SimpleHandler):
     """Pass 1: sorts candidates into places with a position (points) and without (ways, relations)."""
     def __init__(self, rules, points, ways, relations):
         super().__init__()
         self.rules, self.points, self.ways, self.relations = rules, points, ways, relations
         self.way_refs, self.way_sizes = array.array("q"), array.array("i")
-        self.relation_ways, self.relation_nodes = set(), set()
+        # The whole outlines of the ways to measure, and which ways those are.
+        self.outline_refs, self.outline_sizes, self.outline_ways = array.array("q"), array.array("i"), array.array("i")
+        self.relation_ways, self.relation_nodes, self.ring_ways = set(), set(), set()
         self.count = collections.Counter()
 
     def node(self, n):
@@ -142,7 +155,13 @@ class Matches(osmium.SimpleHandler):
         tags = dict(w.tags)
         cats = self.rules.categories(tags)
         if cats:
-            refs = sample([nd.ref for nd in w.nodes], MAX_POINTS)
+            whole = [nd.ref for nd in w.nodes]
+            if len(whole) > 3 and whole[0] == whole[-1] and SIZED.intersection(cats):
+                outline = sample(whole[:-1], MAX_OUTLINE)
+                self.outline_refs.extend(outline)
+                self.outline_sizes.append(len(outline))
+                self.outline_ways.append(len(self.way_sizes))
+            refs = sample(whole, MAX_POINTS)
             self.way_refs.extend(refs)
             self.way_sizes.append(len(refs))
             self.ways.write(json.dumps(self.rules.row(f"way-{w.id}", w, cats, tags), ensure_ascii=False) + "\n")
@@ -157,17 +176,23 @@ class Matches(osmium.SimpleHandler):
         limit = MAX_TRAIL_MEMBERS if cats == ["walks"] else MAX_MEMBERS
         ways = sample([ref for kind, ref in members if kind == "w"], limit)
         nodes = [] if ways else sample([ref for kind, ref in members if kind == "n"], limit)
+        rings = [[ref for kind, ref in members if kind == "w"], [m.ref for m in r.members if m.type == "w" and m.role == "inner"]]
+        if not SIZED.intersection(cats) or not rings[0] or sum(map(len, rings)) > MAX_RING_LINES:
+            rings = None
+        else:
+            self.ring_ways.update(*rings)
         self.relation_ways.update(ways)
         self.relation_nodes.update(nodes)
-        self.relations.write(json.dumps([self.rules.row(f"relation-{r.id}", r, cats, tags), ways, nodes], ensure_ascii=False) + "\n")
+        self.relations.write(json.dumps([self.rules.row(f"relation-{r.id}", r, cats, tags), ways, nodes, rings], ensure_ascii=False) + "\n")
         self.count["relations"] += 1
 
 class Shapes(osmium.SimpleHandler):
     """Passes 2 and 3: positions of points, and the points of ways that make up relations."""
-    def __init__(self):
+    def __init__(self, ring_ways=()):
         super().__init__()
         self.ids, self.lats, self.lons = array.array("q"), array.array("i"), array.array("i")
-        self.member_ways = {}
+        self.ring_ways = ring_ways
+        self.member_ways, self.ring_lines = {}, {}
 
     def node(self, n):
         if n.location.valid():
@@ -176,7 +201,10 @@ class Shapes(osmium.SimpleHandler):
             self.lons.append(round(n.location.lon * 1e7))
 
     def way(self, w):
-        self.member_ways[w.id] = array.array("q", sample([nd.ref for nd in w.nodes], MAX_POINTS))
+        refs = [nd.ref for nd in w.nodes]
+        self.member_ways[w.id] = array.array("q", sample(refs, MAX_POINTS))
+        if w.id in self.ring_ways:
+            self.ring_lines[w.id] = array.array("q", sample_line(refs, MAX_OUTLINE))
 
     def positions(self):
         ids = np.frombuffer(self.ids, dtype=np.int64) if self.ids else np.empty(0, np.int64)
@@ -201,6 +229,64 @@ def centres(positions, refs, sizes):
         lat = np.bincount(groups, weights=lats[at], minlength=len(sizes)) / n / 1e7
         lon = np.bincount(groups, weights=lons[at], minlength=len(sizes)) / n / 1e7
     return lat, lon
+
+def areas(positions, refs, sizes):
+    """The size in square metres of each closed outline (its first point isn't repeated at the end).
+    NaN when one of its points isn't known."""
+    ids, lats, lons = positions
+    if not len(ids) or not len(refs):
+        return np.full(len(sizes), np.nan)
+    groups, starts = np.repeat(np.arange(len(sizes)), sizes), np.cumsum(sizes) - sizes
+    at = np.minimum(np.searchsorted(ids, refs), len(ids) - 1)
+    unknown = np.bincount(groups, weights=ids[at] != refs, minlength=len(sizes)) > 0
+    # Metres from the outline's first point: flat is exact enough for anything the size of a park.
+    metres = math.radians(6_371_008.8) / 1e7  # per ten-millionth of a degree
+    lat, lon = lats[at].astype(np.float64), lons[at].astype(np.float64)
+    first = np.repeat(starts, sizes)
+    y = (lat - lat[first]) * metres
+    x = (lon - lon[first]) * metres * np.cos(np.radians(lat[first] / 1e7))
+    after = np.arange(1, len(refs) + 1)
+    after[starts + sizes - 1] = starts
+    area = np.abs(np.bincount(groups, weights=x * y[after] - x[after] * y, minlength=len(sizes))) / 2
+    area[unknown] = np.nan
+    return area
+
+def many_areas(positions, refs, sizes, step=500_000):
+    """`areas`, some outlines at a time: there are tens of millions of points."""
+    ends = np.concatenate([[0], np.cumsum(sizes, dtype=np.int64)])
+    return np.concatenate([areas(positions, refs[ends[i]:ends[min(i + step, len(sizes))]], sizes[i:i + step])
+                           for i in range(0, len(sizes), step)] or [np.empty(0)])
+
+def join_rings(lines):
+    """Lines that together go round, as closed outlines. None when they don't all close."""
+    if any(line is None or len(line) < 2 for line in lines):
+        return None
+    left, rings = [list(line) for line in lines], []
+    while left:
+        ring = left.pop()
+        while ring[0] != ring[-1]:
+            i = next((i for i, line in enumerate(left) if ring[-1] in (line[0], line[-1])), None)
+            if i is None:
+                return None
+            line = left.pop(i)
+            ring += (line if line[0] == ring[-1] else line[::-1])[1:]
+        if len(ring) < 4:
+            return None
+        rings.append(ring[:-1])
+    return rings
+
+def relation_area(positions, lines, outer, inner):
+    """The size of a place drawn as several lines, without its holes. NaN when it can't be measured."""
+    rings, holes = join_rings([lines.get(w) for w in outer]), join_rings([lines.get(w) for w in inner])
+    if not rings or holes is None:
+        return math.nan
+    size = areas(positions, np.array(sum(rings + holes, []), dtype=np.int64), np.array([len(r) for r in rings + holes]))
+    return size[:len(rings)].sum() - size[len(rings):].sum()
+
+def with_area(row, area):
+    if area >= 1:  # not for NaN either
+        row[3][AREA_TAG] = str(round(area))
+    return row
 
 class Shards:
     """Places on disk, split so that each part fits in memory when the squares are written."""
@@ -267,25 +353,32 @@ def main():
     # Pass 2. osmium answers 1 when some ids don't exist (deleted points): that's fine.
     way_refs = np.frombuffer(found.way_refs, dtype=np.int64) if found.way_refs else np.empty(0, np.int64)
     way_sizes = np.frombuffer(found.way_sizes, dtype=np.int32) if found.way_sizes else np.empty(0, np.int32)
-    needed = np.union1d(way_refs, np.fromiter(found.relation_nodes, np.int64, len(found.relation_nodes)))
-    write_ids(inside("ids.txt"), needed, sorted(found.relation_ways))
+    outline_refs = np.frombuffer(found.outline_refs, dtype=np.int64) if found.outline_refs else np.empty(0, np.int64)
+    outline_sizes = np.frombuffer(found.outline_sizes, dtype=np.int32) if found.outline_sizes else np.empty(0, np.int32)
+    needed = np.union1d(np.union1d(way_refs, outline_refs), np.fromiter(found.relation_nodes, np.int64, len(found.relation_nodes)))
+    write_ids(inside("ids.txt"), needed, sorted(found.relation_ways | found.ring_ways))
     del needed
     stream(source, ["getid", "-F", "pbf", "--overwrite", "-i", inside("ids.txt"), "-o", inside("shapes.osm.pbf"), "-"], ok=(0, 1))
-    shapes = Shapes()
+    shapes = Shapes(found.ring_ways)
     shapes.apply_file(inside("shapes.osm.pbf"))
     positions = shapes.positions()
     lat, lon = centres(positions, way_refs, way_sizes)
+    area = np.full(len(way_sizes), np.nan)
+    area[np.frombuffer(found.outline_ways, dtype=np.int32) if found.outline_ways else []] = many_areas(positions, outline_refs, outline_sizes)
+    del outline_refs
+    measured = collections.Counter(ways=int((area >= 1).sum()))
     lost = collections.Counter()
     with open(inside("ways.ndjson")) as fh:
         for i, line in enumerate(fh):
             if math.isnan(lat[i]):
                 lost["ways"] += 1
             else:
-                shards.add(lat[i], lon[i], json.loads(line))
-    del lat, lon
+                shards.add(lat[i], lon[i], with_area(json.loads(line), area[i]))
+    del lat, lon, area
 
     # Pass 3.
-    member_refs = np.unique(np.fromiter((r for refs in shapes.member_ways.values() for r in refs), np.int64))
+    member_refs = np.unique(np.fromiter((r for lines in (shapes.member_ways, shapes.ring_lines)
+                                         for refs in lines.values() for r in refs), np.int64))
     write_ids(inside("ids.txt"), member_refs)
     if len(member_refs):
         stream(source, ["getid", "-F", "pbf", "--overwrite", "-i", inside("ids.txt"), "-o", inside("members.osm.pbf"), "-"], ok=(0, 1))
@@ -296,7 +389,10 @@ def main():
         corner_positions = positions
     with open(inside("relations.ndjson")) as fh:
         for line in fh:
-            row, ways, nodes = json.loads(line)
+            row, ways, nodes, rings = json.loads(line)
+            if rings:
+                with_area(row, relation_area(corner_positions, shapes.ring_lines, *rings))
+                measured["relations"] += AREA_TAG in row[3]
             refs = np.array(nodes or [r for w in ways for r in shapes.member_ways.get(w, ())], dtype=np.int64)
             lat, lon = centres(positions if nodes else corner_positions, refs, np.array([len(refs)]))
             if math.isnan(lat[0]):
@@ -307,6 +403,7 @@ def main():
 
     index, totals, watered = write_squares(shards, out)
     print("without a position:", dict(lost))
+    print("measured:", dict(measured))
     for cat, n in totals.most_common():
         print(f"{cat:12} {n:>10}")
     biggest = sorted(index.items(), key=lambda kv: -kv[1])[:10]
