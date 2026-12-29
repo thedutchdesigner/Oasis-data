@@ -1,4 +1,4 @@
-"""Official place lists of four European countries and regions for Oasis, used by specialist.py. world.py has five more.
+"""Official place lists of four European countries and regions for Oasis, used by specialist.py. world.py has five more, mexico.py one.
 
 Only lists that are open for any use (commercial too), have coordinates and are kept up to date.
 A place is added only when Oasis doesn't have one of the same kind close by yet (see NEAR): these lists
@@ -29,7 +29,7 @@ import zlib
 NEAR = {
     "bakery": (80, ()), "benches": (25, ()), "bikerepair": (60, ()), "dogs": (120, ()), "gym": (150, ()),
     "icecream": (80, ()), "icerink": (250, ()), "library": (150, ()), "overnight": (150, ("camping", "campservice")),
-    "picnic": (100, ()), "playgrounds": (150, ()), "shelter": (100, ()), "sights": (120, ()), "sports": (150, ()),
+    "pharmacy": (80, ()), "picnic": (100, ()), "playgrounds": (150, ()), "shelter": (100, ()), "sights": (120, ()), "sports": (150, ()),
     "aed": (60, ()), "museums": (200, ("galleries",)), "parks": (250, ("gardens",)), "showers": (60, ()),
     "swim": (200, ("summerswim",)), "toilets": (80, ()), "viewpoint": (200, ()), "water": (60, ()),
 }

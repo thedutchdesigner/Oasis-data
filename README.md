@@ -22,7 +22,8 @@ personal data: it is only map data from open sources.
   `overture/defibrillators.py` for the list and the rules for adding one). `overture/europe.py` adds the official
   place lists of France (`frtour:`), Finland (`filipas:`), Denmark (`dkfa:`) and South Tyrol (`odh:`), and only the
   places Oasis doesn't have nearby yet, in the map packs or in this layer. `overture/world.py` does the same for
-  Japan (`jpopen:`), Israel (`ildefi:`), Taiwan (`twtour:`), Hong Kong (`hkgov:`) and Great Britain (`gbplay:`). When a source is down, its places from the last build that had them are kept
+  Japan (`jpopen:`), Israel (`ildefi:`), Taiwan (`twtour:`), Hong Kong (`hkgov:`) and Great Britain (`gbplay:`), and `overture/mexico.py` for
+  Mexico's pharmacies and libraries (`mxdenue:`). When a source is down, its places from the last build that had them are kept
   (`specialist/` on the `overture` branch, or `overture/last-good/`).
 - The app adds these on top of OpenStreetMap and drops any that duplicate an OSM spot.
 
@@ -73,8 +74,10 @@ Specialist sources:
   Cultural Services Department, via [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions), which owns the rights to the data.
 - Play areas in Great Britain, OS Open Greenspace: contains OS data © Crown copyright and database right,
   [Open Government Licence 3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+- Pharmacies and libraries in Mexico. Source: INEGI, Directorio Estadístico Nacional de Unidades Económicas (DENUE):
+  [terms of free use](https://www.inegi.org.mx/inegi/terminos.html). Names are tidied. INEGI doesn't endorse this selection.
 
-These nine are changed: only some kinds of places, and only those not in the map packs yet. Because the map packs
+These ten are changed: only some kinds of places, and only those not in the map packs yet. Because the map packs
 are used for that comparison, the selection itself may also be reused under the ODbL 1.0.
 
 The scripts in this repository are MIT licensed.
