@@ -16,7 +16,7 @@ check that well-known cities have data is then skipped.
 The app reads a square that isn't in index.json as "nothing here", so anything that goes wrong
 must stop the build: a half-finished pack is never published.
 """
-import array, collections, datetime, json, math, os, re, subprocess, sys, zlib
+import array, collections, datetime, gzip, json, math, os, re, subprocess, sys, zlib
 import numpy as np
 import osmium
 import boutiques
@@ -37,6 +37,9 @@ SHARDS = 256
 MAX_POINTS, MAX_MEMBERS = 16, 64
 # Inscriptions and descriptions can be very long; the app shows at most 300 characters.
 MAX_TAG = 320
+# A photo on Wikimedia Commons that was taken at a viewpoint or beach, by place id (find_photos.py).
+PHOTOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "photos.tsv.gz")
+WITH_PHOTO = {"viewpoint", "swim"}
 # There are hundreds of thousands of trails, some with thousands of ways: a few spread along the
 # route are enough for its middle, and keep the build within the runner's memory.
 MAX_TRAIL_MEMBERS = 8
@@ -90,6 +93,8 @@ class Rules:
         self.kept = set(config["kept"])
         self.by_key = collections.defaultdict(list)
         self.searches = set()
+        with gzip.open(PHOTOS, "rt", encoding="utf8") as lines:
+            self.photos = dict(line.rstrip("\n").split("\t", 1) for line in lines)
         for number, (cat, filters) in enumerate(config["categories"].items()):
             for conds in map(parse, filters):
                 op, key, value = lead(conds)
@@ -109,6 +114,8 @@ class Rules:
         kept = {k: v[:MAX_TAG] for k, v in tags.items() if k in self.kept}
         if BOUTIQUES.keys() & set(cats):
             kept.update({k: v[:MAX_TAG] for k, v in boutiques.details(tags).items()})
+        if oid in self.photos and WITH_PHOTO & set(cats):
+            kept["oasis:photo"] = self.photos[oid]
         return [cats, oid, tags.get("name", ""), kept, day]
 
 def planet():
