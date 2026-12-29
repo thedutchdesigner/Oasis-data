@@ -43,7 +43,7 @@ Sundays and on demand); see `packs/README.md`.
   the national road traffic database (NDW). It has the place and the days, not the programme.
   Amsterdam, Rotterdam, The Hague and Utrecht come from the event permits they publish instead (`events/permits.py`).
   `permit` says whether it's `granted` or only `applied` for. Neither source gives a price; `fee` is `no` when a permit says it's free to get in.
-- **Other countries**: France, the Basque Country and Navarre, South Tyrol and Montreal (`events/abroad.py`), in
+- **Other countries**: France, the Basque Country and Navarre, South Tyrol, Montreal and Hong Kong (`events/abroad.py`), in
   `abroad/<lat>_<lon>.json`, one file per square of one degree, named by its south-west corner. `squares` in
   `events.json` lists which there are. Basque events are listed only when their venue is found in
   `events/venues_euskadi.json`, because the source has the position of the town, not of the venue.
@@ -80,6 +80,7 @@ and swisstopo, © [swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-fre
 Events in other countries: [DATAtourisme](https://www.data.gouv.fr/datasets/datatourisme-la-plateforme-nationale-des-donnees-touristiques),
 Licence Ouverte 2.0; [Kulturklik, Open Data Euskadi](https://opendata.euskadi.eus), CC BY 4.0, with venue positions from
 [Wikidata](https://www.wikidata.org), CC0; [Open Data Hub South Tyrol](https://opendatahub.com), CC0; and
-[Ville de Montréal](https://donnees.montreal.ca/dataset/evenements-publics), CC BY 4.0. Oasis picks from them, merges repeats and shortens names.
+[Ville de Montréal](https://donnees.montreal.ca/dataset/evenements-publics), CC BY 4.0. Hong Kong: Leisure and
+Cultural Services Department, via [DATA.GOV.HK](https://data.gov.hk/en-data/dataset/hk-lcsd-event-event-cultural), which own the rights to the data. Oasis picks from them, merges repeats and shortens names.
 
 The scripts in this repository are MIT licensed.

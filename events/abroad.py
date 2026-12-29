@@ -5,24 +5,29 @@
   is listed when its venue is in venues_euskadi.json (made from Wikidata, CC0, by venues_euskadi.py).
 - South Tyrol: Open Data Hub (CC0)
 - Montreal: the city's public events (CC BY 4.0)
+- Hong Kong: concerts, plays, films and exhibitions in public halls, museums and libraries, from the Leisure and Cultural
+  Services Department on DATA.GOV.HK (free, also commercially, with credit). It has no position for most libraries: those are
+  in venues_hongkong.json, by venue number (made from Wikidata, CC0).
 
 Too many for one file on a phone, so they are written per square of one degree: abroad/<lat>_<lon>.json, named by the
 south-west corner, {"v":1,"built":ISO,"events":[...]}. events.json lists the squares there are, as "squares".
-An event has the same fields as a Dutch one, and "source": fr, eus, st or mtl.
+An event has the same fields as a Dutch one, and "source": fr, eus, st, mtl or hk.
 """
 import collections, csv, datetime as dt, html, io, json, math, os, re, time, unicodedata
+import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 AHEAD = 42            # days; the app shows five weeks
 LONGEST = 45          # days: longer is something that's always there, not an event
 MOST_DAYS = 12        # upcoming days listed per event
-FEWEST = {"fr": 3000, "eus": 200, "st": 150, "mtl": 200}  # fewer than this and something is wrong with the source
+FEWEST = {"fr": 3000, "eus": 200, "st": 150, "mtl": 200, "hk": 120}  # fewer than this and something is wrong with the source
 PER_PLACE = 40        # events at one spot: more is a venue's booking system
 
 FRANCE = "https://www.data.gouv.fr/api/1/datasets/r/2c6023f2-ffce-4c1a-9728-bdc020e463b5"
 EUSKADI = "https://api.euskadi.eus/culture/events/v1.0/events/upcoming?_elements=100&_page={}"
 TYROL = "https://tourism.api.opendatahub.com/v1/Event?pagesize=500&active=true&begindate={}&enddate={}&pagenumber={}"
 MONTREAL = "https://donnees.montreal.ca/dataset/6a4cbf2c-c9b7-413a-86b1-e8f7081e2578/resource/6decf611-6f11-4f34-bb36-324d804c9bad/download/evenements.csv"
+HONG_KONG = "https://www.lcsd.gov.hk/datagovhk/event/{}.xml"
 
 # Not something to go to for fun, or sold out or cancelled.
 SKIP = re.compile(r"don du sang|collecte de sang|composteur|conseil municipal|\bcomplet\b|annul[ée]|report[ée]e?\b|vœux du maire"
@@ -247,6 +252,54 @@ def montreal(fetch, today, data=None):
     return out
 
 
+# --- Hong Kong
+
+HONG_KONG_KINDS = {"inc4sc1": "music", "inc4sc9": "music"}
+NOT_HONG_KONG = re.compile(r"\b(class(es)?|courses?|training|audition)\b|\bself-?service\b|^(.{0,40}\W)?book display|^adult library", re.I)  # to sign up for week after week, or a shelf of books
+
+
+def runs(days):
+    """Days in a row are one stretch; two or three are shows of their own."""
+    out, days = [], sorted(set(days))
+    for day in days:
+        if out and (day - out[-1][-1]).days == 1:
+            out[-1].append(day)
+        else:
+            out.append([day])
+    return [(d.isoformat(), d.isoformat()) for run in out if len(run) <= 3 for d in run] + [(r[0].isoformat(), r[-1].isoformat()) for r in out if len(r) > 3]
+
+
+def hongkong(fetch, today, files=None, places=None):
+    events, venues, dates = (ET.fromstring(x) for x in (files or [fetch(HONG_KONG.format(n), 60) for n in ("events", "venues", "eventDates")]))
+    if places is None:
+        with open(os.path.join(HERE, "venues_hongkong.json")) as fh:
+            places = json.load(fh)
+    halls = {}
+    for v in venues:
+        known, lat, lon = places.get(v.get("id")), v.findtext("latitude"), v.findtext("longitude")
+        if lat and lon and 22 < float(lat) < 23 and 113 < float(lon) < 115:
+            halls[v.get("id")] = (clean(v.findtext("venuee")), float(lat), float(lon))
+        elif known:
+            halls[v.get("id")] = (clean(v.findtext("venuee")), *known[1:])
+    when = {e.get("id"): [dt.datetime.strptime(x.text, "%Y%m%d").date() for x in e if re.match(r"20[2-8]\d{5}$", x.text or "")] for e in dates}
+    out = []
+    for e in events:
+        text = lambda tag: (e.findtext(tag) or "").strip()
+        days, hall, name = soon(runs(when.get(e.get("id"), [])), today), halls.get(text("venueid")), text("titlee")
+        # "... Venue Partnership Scheme: Lang Lang": the hall's scheme says nothing.
+        name = clean(re.sub(r"^.*?\bScheme\b[^:\u2013\u2014-]{0,40}[:\u2013\u2014-]\s*(?=\S{3})", "", re.sub(r"^.*Proudly Sponsors:?\s*", "", name, flags=re.I)))
+        if not days or not hall or NOT_HONG_KONG.search(name) or not name:
+            continue
+        name = re.sub(r"^\((.*)\)$", r"\1", name)
+        found = CLOCK.findall(text("predateE"))
+        clock = hours(text("predateE")) if len(found) == 1 or re.search(r"\d ?(-|\u2013|to) ?\d\d?:", text("predateE")) else []
+        fee = "no" if re.match(r"free\b", text("pricee"), re.I) and "$" not in text("pricee") else None
+        url = next((u for u in (text("urle"), text("tagenturle")) if re.match(r"https?://[^/]+/.", u)), None)
+        kind = HONG_KONG_KINDS.get(text("cat2"), "music" if re.search(r"\bconcert\b", name, re.I) else "other")
+        out.append(event("hk", e.get("id"), kind, name, "Hong Kong", hall[1], hall[2], days, url, clock, hall[0], fee))
+    return out
+
+
 # --- All of them
 
 def together(events, today):
@@ -293,7 +346,7 @@ def write(out_dir, previous, today, built, fetch):
                 for e in json.load(fh)["events"]:
                     before[e["source"]].append(e)
     squares = collections.defaultdict(list)
-    for source, read in (("fr", france), ("eus", basque), ("st", tyrol), ("mtl", montreal)):
+    for source, read in (("fr", france), ("eus", basque), ("st", tyrol), ("mtl", montreal), ("hk", hongkong)):
         began = time.time()
         try:
             events = together(read(fetch, today), today)

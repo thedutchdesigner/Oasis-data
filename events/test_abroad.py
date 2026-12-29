@@ -24,6 +24,17 @@ def at(name): return a.venue([name], "Bilbao", (43.26, -2.93), venues)
 assert at("Teatro Campos Elíseos") == [43.262, -2.937] and at("Biblioteca de Deusto") == [43.27, -2.95]
 assert at("Biblioteca") is None and at("Dabadaba") is None and at("Biblioteca de Bilbao") is None and at("Prime Video") is None
 
+def day(text): return dt.date.fromisoformat(text)
+assert a.runs([day("2027-01-12"), day("2027-01-13"), day("2027-01-20")]) == [("2027-01-12",) * 2, ("2027-01-13",) * 2, ("2027-01-20",) * 2]
+assert a.runs([day("2027-01-12") + dt.timedelta(days=n) for n in range(5)]) == [("2027-01-12", "2027-01-16")]
+def show(n, name, venue, price): return f'<event id="{n}"><titlee>{name}</titlee><cat2>inc4sc1</cat2><predateE>12/01/2027 (Tue) 19:30</predateE><venueid>{venue}</venueid><pricee>{price}</pricee><urle>https://www.urbtix.hk/</urle></event>'
+files = ["<events>" + show(1, "Recital", 7, "Free admission") + show(2, "Dance Class", 7, "") + show(3, "Duo", 8, "$75") + show(4, "Trio", 9, "") + "</events>",
+         '<venues><venue id="7"><venuee>City Hall</venuee><latitude>22.28</latitude><longitude>114.16</longitude></venue><venue id="8"><venuee>Library</venuee>'
+         '<latitude></latitude><longitude></longitude></venue><venue id="9"><venuee>Venues in a district</venuee><latitude></latitude><longitude></longitude></venue></venues>',
+         "<d>" + "".join(f'<event id="{n}"><indate>20270112</indate><indate>20990101</indate></event>' for n in (1, 2, 3, 4)) + "</d>"]
+found = a.hongkong(None, today, files, {"8": ["Library", 22.3, 114.2]})
+assert [(e["name"], e["lat"], e.get("fee"), e["note"], e.get("url")) for e in found] == [("Recital", 22.28, "no", "Starts at 19:30. City Hall", None), ("Duo", 22.3, None, "Starts at 19:30. Library", None)]
+
 one = {"id": "st-1", "source": "st", "kind": "other", "name": "Same", "town": "X", "lat": 46.1, "lon": 11.1, "days": [("2027-01-12", "2027-01-12")], "time": ["10:00", "11:00"]}
 two = a.together([one, {**one, "days": [("2027-01-13", "2027-01-13")], "time": ["12:00", "13:00"]}], today)
 assert len(two) == 1 and "time" not in two[0] and len(two[0]["days"]) == 2
