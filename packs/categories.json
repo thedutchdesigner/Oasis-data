@@ -25,6 +25,12 @@
   "farmshops": [
    "[\"shop\"=\"farm\"][\"access\"!~\"^(private|no)$\"]"
   ],
+  "paidsights": [
+   "[\"tourism\"~\"^(attraction|museum|gallery)$\"][\"wikidata\"][\"fee\"=\"yes\"][\"access\"!~\"^(private|no)$\"]",
+   "[\"historic\"][\"wikidata\"][\"fee\"=\"yes\"][\"access\"!~\"^(private|no)$\"]",
+   "[\"amenity\"=\"place_of_worship\"][\"wikidata\"][\"fee\"=\"yes\"][\"access\"!~\"^(private|no)$\"]",
+   "[\"tourism\"=\"museum\"][\"wikidata\"][\"fee\"!~\"^(yes|no)$\"][\"access\"!~\"^(private|no)$\"]"
+  ],
   "toilets": [
    "[\"amenity\"=\"toilets\"][\"fee\"!=\"yes\"][\"access\"!~\"^(private|no|customers)$\"]",
    "[\"toilets\"=\"yes\"][\"toilets:fee\"=\"no\"]",
