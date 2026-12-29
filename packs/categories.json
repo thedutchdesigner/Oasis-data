@@ -188,7 +188,10 @@
    "[\"shop\"=\"bakery\"]"
   ],
   "boutiques": [
-   "[\"shop\"~\"^(boutique|clothes)$\"][\"name\"][\"brand\"!~\".\"][\"brand:wikidata\"!~\".\"]"
+   "[\"shop\"~\"^(boutique|clothes|fashion_accessories|second_hand)$\"][\"name\"][\"brand\"!~\".\"][\"brand:wikidata\"!~\".\"]"
+  ],
+  "indieshops": [
+   "[\"shop\"~\"^(boutique|clothes|fashion_accessories|second_hand|jewelry|shoes|bag|leather|gift|interior_decoration)$\"][\"name\"][\"brand\"!~\".\"][\"brand:wikidata\"!~\".\"]"
   ],
   "post": [
    "[\"amenity\"=\"post_office\"]"
