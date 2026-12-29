@@ -1,0 +1,128 @@
+# Brands and chains that OpenStreetMap often lists without a brand, and that aren't in chains.txt.
+# One name a line. Capitals, accents and punctuation don't matter.
+Agnes B
+Akris
+Alohas
+American Eagle
+American Eagle Outfitters
+All Saints
+Anne Fontaine
+Bellerose
+Bellarose
+Boggi
+Boggi Milano
+Bongénie
+Brioni
+Brunello Cucinelli
+Cucinelli
+Buffalo
+Carhartt WIP
+Carhatt WIP Store
+Carolina Herrera
+Caroline Biss
+Cavallaro Napoli
+Chasin
+Christian Louboutin
+Colorful Standard
+Comme des Garcons
+Comme des Garcons Pocket
+Companys
+COPA Football
+COPA Football Flagship Store
+Corneliani
+Costes
+C.P. Company
+Denham
+Dante6
+Dsquared2
+Expresso
+Fabienne Chapot
+Filippa K
+Fjällräven
+Fjäll Raven
+Fred Perry
+Ganni
+Gant
+Gymshark
+Hanro
+Hilfiger
+Isabel Marant
+Issey Miyake
+Jott
+Just Brands
+Karl Lagerfeld
+King Louie
+Kiton
+Kjus
+La Perla
+Lalique
+Laundry Industry
+LFDY
+Loewe
+Marc O'Polo
+Marco O'Polo
+Marlies Dekkers
+Metro Boutique
+Modekeller
+Msch Copenhagen
+Muchachomala
+Norrona
+Nude Project
+Odlo
+Oger
+Oska
+Patagonia
+Patagonia Amsterdam
+Patagonia Store
+Patagonia Store Zürich
+Patrizia Pepe
+Patrizia Pepe Hub
+Peak Performance
+Peserico
+Philipp Plein
+Profuomo
+Rails
+Ralph Lauren
+Scotch & Soda
+Scotch R'belle
+Sessùn
+Size?
+Sneaker District
+Solebox
+State of Art
+Stetson
+Stone Island
+Strellson
+Stüssy
+Summum
+Tommy Jeans
+Topshop
+Topshop / Topman
+United Colors of Benetton
+United Colors of Benneton
+Vanilia
+We Are Labels
+We Are Labels - Women
+Woolrich
+Yves Delorme
+Zadig & Voltaire
+Zadig & Voltair
+Episode
+Gassan Diamonds
+Coster Diamonds
+Bulgari
+Bucheron
+Boucheron
+Chopard
+Foot Locker
+Blue Tomato
+United Nude
+Dosenbach
+Ochsner Shoes
+Kybun
+Kybun Joya
+Gabor
+Miniso
+Bolia
+Motel a Miio
+Changemaker

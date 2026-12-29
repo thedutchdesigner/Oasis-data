@@ -1,0 +1,45 @@
+# Daily list of pop-up stores and Dutch markets, festivals and fairs for Oasis.
+# Publishes to the "events" branch: events.json, and state.json for the next run.
+name: build-events
+on:
+  schedule:
+    - cron: "17 3 * * *"   # every night, before anyone looks for something to do today
+  workflow_dispatch:
+  push:
+    paths: ["events/**", ".github/workflows/build-events.yml"]
+permissions:
+  contents: write
+concurrency: build-events
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Last published list
+        run: |
+          mkdir -p /tmp/before
+          for f in events.json state.json; do
+            curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/events/$f" -o "/tmp/before/$f" || rm -f "/tmp/before/$f"
+          done
+      - name: Check the rules
+        run: python3 events/test_events.py
+      - name: Build
+        run: python3 events/build_events.py /tmp/site /tmp/before
+      # Other branches only try it out.
+      - name: Publish to the events branch
+        if: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          cd /tmp/site
+          git init -q -b events
+          git config user.name "oasis-packs"
+          git config user.email "oasis-packs@users.noreply.github.com"
+          git add -A
+          git commit -qm "Events $(date -u +%F)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" events
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.ref != 'refs/heads/main' }}
+        with:
+          name: events
+          path: /tmp/site
+          retention-days: 3

@@ -19,13 +19,14 @@ must stop the build: a half-finished pack is never published.
 import array, collections, datetime, json, math, os, re, subprocess, sys, zlib
 import numpy as np
 import osmium
+import boutiques
 
 BUCKET, REGION = "s3://osm-planet-eu-central-1", "eu-central-1"
 # Listed in every square, even when empty: the app reads a square without them as one from
 # before they were added, and downloads it again (`alwaysListed` in Models.swift).
 ALWAYS_LISTED = ["walks", "overnight", "indoorplay", "zoo", "minigolf", "toylibrary", "farmshops",
                  "bikeparking", "ebikecharging", "biketracks", "bikerental", "bikeshops", "foodsharing",
-                 "campservice", "fuel"]
+                 "campservice", "fuel", "boutiques", "indieshops"]
 # Tags too common to search the planet by when the filter has another one.
 COMMON = {("natural", "tree"), ("type", "route")}
 # Squares that must have drinking water, or something is badly wrong: Zurich, Amsterdam, London,
@@ -44,6 +45,10 @@ MAX_TRAIL_MEMBERS = 8
 SIZED, AREA_TAG = {"playgrounds", "parks"}, "wf:area"
 # Enough points to measure an outline, and each of the lines that together make up a big one.
 MAX_OUTLINE, MAX_RING_LINES = 400, 200
+# Narrowed down further than a filter can (boutiques.py). "boutiques" is what app versions up to 207 read, which
+# give every one of them a T-shirt: only clothes. "indieshops" has every kind, for versions that tell them apart.
+BOUTIQUES = {"boutiques": {boutiques.FASHION, boutiques.VINTAGE},
+             "indieshops": {boutiques.FASHION, boutiques.VINTAGE, boutiques.JEWELLERY, boutiques.SHOES, boutiques.HOME}}
 
 COND = re.compile(r'\[(!?)"([^"]+)"(?:(=|!=|~|!~)"([^"]*)"(,i)?)?\]')
 
@@ -95,13 +100,16 @@ class Rules:
         found = {}
         for key in tags:
             for number, cat, conds in self.by_key.get(key, ()):
-                if number not in found and matches(conds, tags):
+                if number not in found and matches(conds, tags) and (cat not in BOUTIQUES or boutiques.kind(tags) in BOUTIQUES[cat]):
                     found[number] = cat
         return [found[n] for n in sorted(found)]
 
     def row(self, oid, osm, cats, tags):
         day = int(osm.timestamp.timestamp() // 86400) if osm.timestamp else 0
-        return [cats, oid, tags.get("name", ""), {k: v[:MAX_TAG] for k, v in tags.items() if k in self.kept}, day]
+        kept = {k: v[:MAX_TAG] for k, v in tags.items() if k in self.kept}
+        if BOUTIQUES.keys() & set(cats):
+            kept.update({k: v[:MAX_TAG] for k, v in boutiques.details(tags).items()})
+        return [cats, oid, tags.get("name", ""), kept, day]
 
 def planet():
     listing = subprocess.run(["aws", "s3", "ls", "--no-sign-request", "--region", REGION, "--recursive", BUCKET + "/planet/pbf/"],

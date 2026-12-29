@@ -29,6 +29,21 @@ The same kind of squares, built from OpenStreetMap for every category in `packs/
 `packs/build_packs.py` streams the weekly planet file (`.github/workflows/build-packs.yml`,
 Sundays and on demand); see `packs/README.md`.
 
+## Pop-ups and events (`events` branch)
+
+`events.json`: `{"v":1,"built":ISO,"popups":[…],"events":[…]}`, rebuilt every night by
+`events/build_events.py` (`.github/workflows/build-events.yml`).
+
+- **Pop-ups** come from `events/popups.json`, kept by hand. To add one, add a line with its name, address, own web
+  page, and `proof`: words on that page that show it's still about this shop, such as the address. Give it a last day
+  (`end`) when the shop says one. The build looks up the position, opens each page again every night, and leaves a
+  pop-up out when its last day is over, its page is gone, or nothing has confirmed it for 30 days and it has no last day.
+  Use the shop's or organiser's page or a news article as the source; don't copy other people's lists.
+- **Events** are Dutch markets, festivals, street fairs, funfairs and concerts for which a town closes a street, from
+  the national road traffic database (NDW). It has the place and the days, not the programme.
+  Amsterdam, Rotterdam, The Hague and Utrecht come from the event permits they publish instead (`events/permits.py`).
+  `permit` says whether it's `granted` or only `applied` for. Neither source gives a price; `fee` is `no` when a permit says it's free to get in.
+
 ## Licences
 
 Map packs: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the
@@ -53,5 +68,9 @@ Specialist sources:
 - Defibrillators in New York City (NYC REMSCO): [NYC Open Data](https://data.cityofnewyork.us/d/2er2-jqsx).
 - Defibrillators in Hong Kong, Fire Services Department, via
   [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions), which owns the rights to the data.
+
+Dutch events: [NDW](https://opendata.ndw.nu), CC0, and event permits from the
+[official gazettes](https://data.overheid.nl/dataset/officiele-bekendmakingen), CC0. Positions of pop-ups: addresses from PDOK / Kadaster (BAG, public domain)
+and swisstopo, © [swisstopo](https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices).
 
 The scripts in this repository are MIT licensed.
