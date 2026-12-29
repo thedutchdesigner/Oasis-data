@@ -18,10 +18,13 @@ of the closed street, often from early in the morning, and are left out. Its fre
 only titles that pass `title` below are used.
 
 The big cities hardly report there. Their events come from the permits they publish (permits.py).
+
+Events in other countries are in files of their own, one per square of the map (abroad.py).
 """
 import datetime as dt, gzip, json, math, os, re, sys, time, urllib.error, urllib.parse, urllib.request, urllib.robotparser
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
+import abroad
 from permits import overlap, permits
 
 FEED = "https://opendata.ndw.nu/planningsfeed_wegwerkzaamheden_en_evenementen.xml.gz"
@@ -290,7 +293,9 @@ def main():
 
     events = together(permitted, events)
     built = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    for name, content in (("events.json", {"v": 1, "built": built, "popups": shops, "events": events}), ("state.json", state)):
+    print("Other countries:")
+    squares = [] if offline else abroad.write(out_dir, previous, today, built, fetch)
+    for name, content in (("events.json", {"v": 1, "built": built, "popups": shops, "events": events, "squares": squares}), ("state.json", state)):
         with open(os.path.join(out_dir, name), "w") as fh:
             json.dump(content, fh, ensure_ascii=False, separators=(",", ":"))
     print(len(shops), "pop-ups,", len(events), "events of which", len(permitted), "from permits,", os.path.getsize(os.path.join(out_dir, "events.json")) // 1000, "kB")
