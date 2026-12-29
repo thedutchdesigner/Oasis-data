@@ -13,7 +13,7 @@ Weekly files with every free spot Oasis knows about, built from OpenStreetMap
   trails until `walks` is in that list, and for overnight parking until `overnight` is. Farm shops
   (`farmshops`) and paid sights (`paidsights`, of which the app shows only the well-known ones) show up once
   they're in it.
-- `find_photos.py`: finds a photo on Wikimedia Commons for viewpoints and beaches, by where it was taken and its
+- `find_photos.py`: finds a photo on Wikimedia Commons for places in 26 kinds, by where it was taken and its
   file name, and writes `photos.tsv.gz`. `build_packs.py` adds the file name to the place as `oasis:photo`.
   Run by hand, about once a year.
 - `boutiques.py`: which shops are boutiques, what kind, and their address and Instagram. `chains.txt` (from the
