@@ -1,5 +1,5 @@
-# Daily list of pop-up stores and Dutch markets, festivals and fairs for Oasis.
-# Publishes to the "events" branch: events.json, and state.json for the next run.
+# Daily list of pop-up stores, Dutch markets, festivals and fairs, and events in a few other countries for Oasis.
+# Publishes to the "events" branch: events.json, abroad/<lat>_<lon>.json, and state.json for the next run.
 name: build-events
 on:
   schedule:
@@ -19,11 +19,9 @@ jobs:
       - name: Last published list
         run: |
           mkdir -p /tmp/before
-          for f in events.json state.json; do
-            curl -sfL "https://raw.githubusercontent.com/${{ github.repository }}/events/$f" -o "/tmp/before/$f" || rm -f "/tmp/before/$f"
-          done
+          curl -sfL "https://codeload.github.com/${{ github.repository }}/tar.gz/refs/heads/events" | tar xz -C /tmp/before --strip-components=1 || echo "nothing published yet"
       - name: Check the rules
-        run: python3 events/test_events.py
+        run: python3 events/test_events.py && python3 events/test_abroad.py
       - name: Build
         run: python3 events/build_events.py /tmp/site /tmp/before
       # Other branches only try it out.
