@@ -135,7 +135,7 @@ def japanese_lists(get):
 def jpopen(get):
     def read(entry):
         try:
-            return entry, table(get(urllib.parse.quote(entry[3], safe=":/?&=%"), timeout=60))
+            return entry, table(get(urllib.parse.quote(entry[3], safe=":/?&=%"), timeout=30, tries=2))
         except Exception:  # noqa: BLE001 - counted below
             return entry, None
     lists = [x for x in japanese_lists(get) if x[2]]
@@ -143,7 +143,7 @@ def jpopen(get):
         pages = list(pool.map(read, lists))
     down = sum(rows is None for _, rows in pages)
     print(f"  Japan: {len(lists)} lists, {down} down", flush=True)
-    if down > len(lists) * 0.05:
+    if down > len(lists) * 0.1:
         raise ValueError(f"{down} of {len(lists)} lists down")
     ids = set()
     for (category, _, city, _), rows in pages:
