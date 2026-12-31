@@ -19,7 +19,10 @@ personal data: it is only map data from open sources.
   France's defibrillators (`geodae:`), EU bathing water sites with their quality class (`eea:`),
   Swedish shelters, fire pits, privies, viewpoints and tent sites in protected areas (`senv:`)
   Taiwan's public toilets (`twtoilet:`) and eight official defibrillator registers (`aed…:`, see
-  `overture/defibrillators.py` for the list and the rules for adding one). When a source is down, its places from the last build that had them are kept
+  `overture/defibrillators.py` for the list and the rules for adding one). `overture/europe.py` adds the official
+  place lists of France (`frtour:`), Finland (`filipas:`), Denmark (`dkfa:`) and South Tyrol (`odh:`), and only the
+  places Oasis doesn't have nearby yet, in the map packs or in this layer. `overture/world.py` does the same for
+  Japan (`jpopen:`), Israel (`ildefi:`), Taiwan (`twtour:`), Hong Kong (`hkgov:`) and Great Britain (`gbplay:`). When a source is down, its places from the last build that had them are kept
   (`specialist/` on the `overture` branch, or `overture/last-good/`).
 - The app adds these on top of OpenStreetMap and drops any that duplicate an OSM spot.
 
@@ -72,6 +75,26 @@ Specialist sources:
 - Defibrillators in New York City (NYC REMSCO): [NYC Open Data](https://data.cityofnewyork.us/d/2er2-jqsx).
 - Defibrillators in Hong Kong, Fire Services Department, via
   [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions), which owns the rights to the data.
+- Places in France, DATAtourisme (tourist offices, data.gouv.fr):
+  [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/).
+- Sports and outdoor places in Finland, contains LIPAS data, [University of Jyväskylä](https://www.lipas.fi/):
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Outdoor facilities in Denmark, GeoFA, [@geodanmark](https://www.geodanmark.dk/home/vejledninger/vilkaar-for-data-anvendelse/):
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Places in South Tyrol, [Open Data Hub](https://opendatahub.com/) (LTS, IDM): CC0.
+- Defibrillators and public toilets in Japan, open data of the cities and prefectures named as `operator`, via
+  [BODIK](https://data.bodik.jp/) and [Tokyo's open data catalogue](https://catalog.data.metro.tokyo.lg.jp/):
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- Defibrillators in Israel, "Where's Defi?": [Open Data Commons Attribution License](https://defi.co.il/openuse).
+  מקור המידע מפלטפורמת ״איפה דפי?״. אין להסיר כתב זה מכל עותק חלקי או מלא של המידע. השימוש בהתאם לרישיון: https://defi.co.il/openuse
+- Attractions in Taiwan, Tourism Administration: [Open Government Data License, version 1.0](https://data.gov.tw/license).
+- Toilets, bathhouses and drinking water in Hong Kong, Food and Environmental Hygiene Department and Leisure and
+  Cultural Services Department, via [DATA.GOV.HK](https://data.gov.hk/en/terms-and-conditions), which owns the rights to the data.
+- Play areas in Great Britain, OS Open Greenspace: contains OS data © Crown copyright and database right,
+  [Open Government Licence 3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
+These nine are changed: only some kinds of places, and only those not in the map packs yet. Because the map packs
+are used for that comparison, the selection itself may also be reused under the ODbL 1.0.
 
 Dutch events: [NDW](https://opendata.ndw.nu), CC0, and event permits from the
 [official gazettes](https://data.overheid.nl/dataset/officiele-bekendmakingen), CC0. Positions of pop-ups: addresses from PDOK / Kadaster (BAG, public domain)
